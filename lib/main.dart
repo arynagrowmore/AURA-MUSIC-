@@ -1,11 +1,13 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'screens/auth_screen.dart';
 import 'screens/home_shell.dart';
 import 'services/aura_audio_handler.dart';
 import 'services/downloader_service.dart';
 import 'services/player_service.dart';
 import 'services/storage_service.dart';
+import 'services/supabase_service.dart';
 import 'theme/aura_theme.dart';
 
 Future<void> main() async {
@@ -13,6 +15,10 @@ Future<void> main() async {
   final storage = StorageService();
   final downloader = DownloaderService(storage);
   await downloader.init();
+
+  final supabase = SupabaseService();
+  await supabase.init();
+
   final isDark = await storage.getIsDarkMode();
   final themeNotifier = ValueNotifier<ThemeMode>(isDark ? ThemeMode.dark : ThemeMode.light);
 
@@ -36,6 +42,7 @@ Future<void> main() async {
     storage: storage,
     downloader: downloader,
     player: player,
+    supabase: supabase,
     themeNotifier: themeNotifier,
   ));
 }
@@ -44,6 +51,7 @@ class AuraApp extends StatelessWidget {
   final StorageService storage;
   final DownloaderService downloader;
   final PlayerService player;
+  final SupabaseService supabase;
   final ValueNotifier<ThemeMode> themeNotifier;
 
   const AuraApp({
@@ -51,6 +59,7 @@ class AuraApp extends StatelessWidget {
     required this.storage,
     required this.downloader,
     required this.player,
+    required this.supabase,
     required this.themeNotifier,
   });
 
@@ -59,18 +68,29 @@ class AuraApp extends StatelessWidget {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeNotifier,
       builder: (_, mode, __) {
-        return MaterialApp(
-          title: 'AURA',
-          debugShowCheckedModeBanner: false,
-          theme: buildAuraLightTheme(),
-          darkTheme: buildAuraTheme(),
-          themeMode: mode,
-          home: HomeShell(
-            storage: storage,
-            downloader: downloader,
-            player: player,
-            themeNotifier: themeNotifier,
-          ),
+        return ListenableBuilder(
+          listenable: supabase,
+          builder: (_, __) {
+            return MaterialApp(
+              title: 'AURA',
+              debugShowCheckedModeBanner: false,
+              theme: buildAuraLightTheme(),
+              darkTheme: buildAuraTheme(),
+              themeMode: mode,
+              home: supabase.hasEnteredApp
+                  ? HomeShell(
+                      storage: storage,
+                      downloader: downloader,
+                      player: player,
+                      supabase: supabase,
+                      themeNotifier: themeNotifier,
+                    )
+                  : AuthScreen(
+                      supabase: supabase,
+                      onAuthenticated: () {},
+                    ),
+            );
+          },
         );
       },
     );

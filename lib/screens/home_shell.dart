@@ -5,7 +5,9 @@ import '../services/downloader_service.dart';
 import '../services/music_api.dart';
 import '../services/player_service.dart';
 import '../services/storage_service.dart';
+import '../services/supabase_service.dart';
 import '../theme/aura_theme.dart';
+import 'auth_screen.dart';
 import '../widgets/full_player_sheet.dart';
 import '../widgets/song_tile.dart';
 
@@ -13,6 +15,7 @@ class HomeShell extends StatefulWidget {
   final StorageService storage;
   final DownloaderService downloader;
   final PlayerService player;
+  final SupabaseService supabase;
   final ValueNotifier<ThemeMode> themeNotifier;
 
   const HomeShell({
@@ -20,6 +23,7 @@ class HomeShell extends StatefulWidget {
     required this.storage,
     required this.downloader,
     required this.player,
+    required this.supabase,
     required this.themeNotifier,
   });
 
@@ -75,7 +79,43 @@ class _HomeShellState extends State<HomeShell> {
     _playlists = await widget.storage.getPlaylists();
     _recentSongs = await widget.storage.getRecentSongs();
     if (mounted) setState(() {});
-    await _fetchHome('Latest Hindi Hits 2025');
+    await Future.wait([
+      _fetchHome('Latest Hindi Hits 2025'),
+      _syncFromCloud(),
+    ]);
+  }
+
+  Future<void> _syncFromCloud({bool showFeedback = false}) async {
+    if (!widget.supabase.isLoggedIn) return;
+    final cloud = await widget.supabase.fetchCloudLibrary();
+    if (cloud != null) {
+      if (cloud.playlists.isNotEmpty || cloud.favorites.isNotEmpty) {
+        _playlists = cloud.playlists;
+        _favorites = cloud.favorites;
+        if (cloud.username.isNotEmpty) _username = cloud.username;
+        await widget.storage.savePlaylists(_playlists);
+        await widget.storage.saveFavorites(_favorites);
+        await widget.storage.saveUsername(_username);
+        if (mounted) setState(() {});
+      } else if (_playlists.isNotEmpty || _favorites.isNotEmpty) {
+        await _syncToCloud();
+      }
+      if (showFeedback) _showMsg('Cloud library synced!');
+    } else if (_playlists.isNotEmpty || _favorites.isNotEmpty) {
+      await _syncToCloud();
+      if (showFeedback) _showMsg('Uploaded local library to cloud!');
+    } else if (showFeedback) {
+      _showMsg('Connected to Supabase Cloud!');
+    }
+  }
+
+  Future<void> _syncToCloud() async {
+    if (!widget.supabase.isLoggedIn) return;
+    await widget.supabase.pushCloudLibrary(
+      username: _username,
+      playlists: _playlists,
+      favorites: _favorites,
+    );
   }
 
   Future<void> _fetchHome(String query) async {
@@ -112,6 +152,7 @@ class _HomeShellState extends State<HomeShell> {
       }
     });
     await widget.storage.saveFavorites(_favorites);
+    _syncToCloud();
   }
 
   Future<void> _playSong(Song s, List<Song> list, {bool recordRecent = false}) async {
@@ -210,6 +251,7 @@ class _HomeShellState extends State<HomeShell> {
               );
               _playlists = [pl, ..._playlists];
               await widget.storage.savePlaylists(_playlists);
+              _syncToCloud();
               if (mounted) {
                 setState(() {});
                 Navigator.pop(context);
@@ -260,6 +302,7 @@ class _HomeShellState extends State<HomeShell> {
                                     .map((p) => p.id == pl.id ? p.copyWith(songs: [...p.songs, song]) : p)
                                     .toList();
                                 await widget.storage.savePlaylists(_playlists);
+                                _syncToCloud();
                                 if (mounted) setState(() {});
                               }
                               if (mounted) Navigator.pop(context);
@@ -652,6 +695,7 @@ class _HomeShellState extends State<HomeShell> {
                   _playlists.removeWhere((p) => p.id == selected.id);
                   _selectedPlaylistId = null;
                   await widget.storage.savePlaylists(_playlists);
+                  _syncToCloud();
                   setState(() {});
                 },
                 icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFFF6B6B)),
@@ -697,6 +741,7 @@ class _HomeShellState extends State<HomeShell> {
                         : p)
                     .toList();
                 await widget.storage.savePlaylists(_playlists);
+                _syncToCloud();
                 setState(() {});
               },
             ),
@@ -878,6 +923,7 @@ class _HomeShellState extends State<HomeShell> {
                       onPressed: () async {
                         await widget.storage.saveUsername(ctrl.text);
                         _username = await widget.storage.getUsername();
+                        _syncToCloud();
                         if (mounted) {
                           setState(() {});
                           Navigator.pop(context);
@@ -892,6 +938,55 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ),
         const SizedBox(height: 14),
+        Card(
+          color: cardCol,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: AuraColors.border(context)),
+          ),
+          child: widget.supabase.isLoggedIn
+              ? ListTile(
+                  leading: const Icon(Icons.cloud_done_rounded, color: AuraColors.accentOrange),
+                  title: Text(
+                    widget.supabase.userEmail ?? 'Signed In',
+                    style: TextStyle(color: textCol, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    widget.supabase.isSyncing ? 'Syncing playlists...' : 'Cloud Sync Active • Tap to Sync',
+                    style: TextStyle(color: subCol, fontSize: 12),
+                  ),
+                  onTap: () => _syncFromCloud(showFeedback: true),
+                  trailing: TextButton(
+                    onPressed: () async {
+                      await widget.supabase.signOut();
+                    },
+                    child: const Text('Sign Out', style: TextStyle(color: Color(0xFFFF6B6B))),
+                  ),
+                )
+              : ListTile(
+                  leading: const Icon(Icons.cloud_off_rounded, color: AuraColors.accentOrange),
+                  title: Text('Guest Mode (Local Only)', style: TextStyle(color: textCol, fontWeight: FontWeight.w600)),
+                  subtitle: Text('Sign in to sync playlists across iPhone & Android',
+                      style: TextStyle(color: subCol, fontSize: 12)),
+                  trailing: FilledButton(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => AuthScreen(
+                            supabase: widget.supabase,
+                            onAuthenticated: () {
+                              Navigator.of(context).pop();
+                              _syncFromCloud(showFeedback: true);
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                    child: const Text('Sign In'),
+                  ),
+                ),
+        ),
+        const SizedBox(height: 8),
         Card(
           color: cardCol,
           shape: RoundedRectangleBorder(
