@@ -13,12 +13,14 @@ class HomeShell extends StatefulWidget {
   final StorageService storage;
   final DownloaderService downloader;
   final PlayerService player;
+  final ValueNotifier<ThemeMode> themeNotifier;
 
   const HomeShell({
     super.key,
     required this.storage,
     required this.downloader,
     required this.player,
+    required this.themeNotifier,
   });
 
   @override
@@ -118,6 +120,38 @@ class _HomeShellState extends State<HomeShell> {
       _recentSongs = [s, ..._recentSongs.where((r) => r.trackId != s.trackId)].take(15).toList();
       await widget.storage.saveRecentSongs(_recentSongs);
       if (mounted) setState(() {});
+    }
+  }
+
+  void _showMsg(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        backgroundColor: AuraColors.surfaceElevated,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _downloadSingleWithFeedback(Song song, {String? subFolder}) async {
+    _showMsg('Downloading ${song.trackName}...');
+    final saved = await widget.downloader.downloadSingle(song, subFolder: subFolder);
+    if (saved != null) {
+      _showMsg('Saved! Check Library → Offline or Files App');
+    } else {
+      _showMsg('Download failed. Check internet connection.');
+    }
+  }
+
+  Future<void> _downloadZipWithFeedback(List<Song> songs, String title) async {
+    if (songs.isEmpty) return;
+    _showMsg('Creating ZIP for ${songs.length} songs...');
+    final res = await widget.downloader.downloadAllAsZip(songs, title);
+    if (res.zipFileName != null) {
+      _showMsg('ZIP Ready: ${res.zipFileName}');
     }
   }
 
@@ -263,13 +297,13 @@ class _HomeShellState extends State<HomeShell> {
         );
 
         return Scaffold(
-          backgroundColor: AuraColors.bgDeep,
+          backgroundColor: AuraColors.bg(context),
           body: SafeArea(
             child: Row(
               children: [
                 if (isWide)
                   NavigationRail(
-                    backgroundColor: const Color(0xFF0A0B10),
+                    backgroundColor: AuraColors.card(context),
                     selectedIndex: _tabIndex,
                     onDestinationSelected: (i) => setState(() => _tabIndex = i),
                     labelType: NavigationRailLabelType.all,
@@ -308,7 +342,7 @@ class _HomeShellState extends State<HomeShell> {
           bottomNavigationBar: isWide
               ? null
               : NavigationBar(
-                  backgroundColor: const Color(0xFF0B0C12),
+                  backgroundColor: AuraColors.card(context),
                   selectedIndex: _tabIndex,
                   onDestinationSelected: (i) => setState(() => _tabIndex = i),
                   indicatorColor: AuraColors.accentOrange.withValues(alpha: 0.18),
@@ -480,7 +514,7 @@ class _HomeShellState extends State<HomeShell> {
                     ),
                     if (_homeSongs.isNotEmpty)
                       OutlinedButton.icon(
-                        onPressed: () => widget.downloader.downloadAllAsZip(_homeSongs, _activeArtist),
+                        onPressed: () => _downloadZipWithFeedback(_homeSongs, _activeArtist),
                         icon: const Icon(Icons.folder_zip_rounded, size: 16),
                         label: const Text('Download ZIP'),
                       ),
@@ -512,7 +546,7 @@ class _HomeShellState extends State<HomeShell> {
                   downloadStatus: widget.downloader.statusMap[song.trackId] ?? TrackDownloadStatus.idle,
                   onTap: () => _playSong(song, _homeSongs),
                   onFavoriteTap: () => _toggleFav(song),
-                  onDownloadTap: () => widget.downloader.downloadSingle(song),
+                  onDownloadTap: () => _downloadSingleWithFeedback(song),
                   onAddToPlaylistTap: () => _showAddToPlaylistDialog(song),
                 );
               },
@@ -589,7 +623,7 @@ class _HomeShellState extends State<HomeShell> {
               downloadStatus: widget.downloader.statusMap[song.trackId] ?? TrackDownloadStatus.idle,
               onTap: () => _playSong(song, _searchSongs, recordRecent: true),
               onFavoriteTap: () => _toggleFav(song),
-              onDownloadTap: () => widget.downloader.downloadSingle(song),
+              onDownloadTap: () => _downloadSingleWithFeedback(song),
               onAddToPlaylistTap: () => _showAddToPlaylistDialog(song),
             ),
           ),
@@ -639,7 +673,7 @@ class _HomeShellState extends State<HomeShell> {
                 child: OutlinedButton.icon(
                   onPressed: selected.songs.isEmpty
                       ? null
-                      : () => widget.downloader.downloadAllAsZip(selected.songs, selected.name),
+                      : () => _downloadZipWithFeedback(selected.songs, selected.name),
                   icon: const Icon(Icons.folder_zip_rounded),
                   label: const Text('Download ZIP'),
                 ),
@@ -655,7 +689,7 @@ class _HomeShellState extends State<HomeShell> {
               downloadStatus: widget.downloader.statusMap[song.trackId] ?? TrackDownloadStatus.idle,
               onTap: () => _playSong(song, selected.songs),
               onFavoriteTap: () => _toggleFav(song),
-              onDownloadTap: () => widget.downloader.downloadSingle(song, subFolder: selected.name),
+              onDownloadTap: () => _downloadSingleWithFeedback(song, subFolder: selected.name),
               onRemoveTap: () async {
                 _playlists = _playlists
                     .map((p) => p.id == selected.id
@@ -804,6 +838,11 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Widget _buildSettingsTab() {
+    final isDark = AuraColors.isDark(context);
+    final textCol = AuraColors.text(context);
+    final subCol = AuraColors.subtext(context);
+    final cardCol = AuraColors.card(context);
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -811,7 +850,7 @@ class _HomeShellState extends State<HomeShell> {
             style: TextStyle(color: AuraColors.accentOrange, fontSize: 30, fontWeight: FontWeight.bold)),
         const SizedBox(height: 16),
         Card(
-          color: AuraColors.glassWhite,
+          color: cardCol,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
             side: BorderSide(color: AuraColors.accentOrange.withValues(alpha: 0.4)),
@@ -822,17 +861,17 @@ class _HomeShellState extends State<HomeShell> {
               child: Text(_username.isNotEmpty ? _username[0].toUpperCase() : 'A',
                   style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
             ),
-            title: Text(_username, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-            subtitle: const Text('Tap to edit profile name', style: TextStyle(color: AuraColors.textSecondary)),
+            title: Text(_username, style: TextStyle(color: textCol, fontWeight: FontWeight.bold)),
+            subtitle: Text('Tap to edit profile name', style: TextStyle(color: subCol)),
             trailing: const Icon(Icons.edit_rounded, color: AuraColors.accentOrange),
             onTap: () async {
               final ctrl = TextEditingController(text: _username);
               await showDialog(
                 context: context,
                 builder: (_) => AlertDialog(
-                  backgroundColor: AuraColors.surfaceCard,
-                  title: const Text('Edit Profile Name', style: TextStyle(color: Colors.white)),
-                  content: TextField(controller: ctrl, style: const TextStyle(color: Colors.white)),
+                  backgroundColor: cardCol,
+                  title: Text('Edit Profile Name', style: TextStyle(color: textCol)),
+                  content: TextField(controller: ctrl, style: TextStyle(color: textCol)),
                   actions: [
                     TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
                     FilledButton(
@@ -852,26 +891,81 @@ class _HomeShellState extends State<HomeShell> {
             },
           ),
         ),
-        const SizedBox(height: 16),
-        const Card(
-          color: AuraColors.glassWhite,
-          child: ListTile(
-            title: Text('Audio Quality', style: TextStyle(color: Colors.white)),
-            subtitle: Text('HD 320 kbps Extreme Quality', style: TextStyle(color: AuraColors.textSecondary)),
+        const SizedBox(height: 14),
+        Card(
+          color: cardCol,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: AuraColors.border(context)),
+          ),
+          child: SwitchListTile(
+            secondary: Icon(
+              isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+              color: AuraColors.accentOrange,
+            ),
+            title: Text('Dark Mode', style: TextStyle(color: textCol, fontWeight: FontWeight.w600)),
+            subtitle: Text(
+              isDark ? 'Obsidian Dark Theme Active' : 'Clean Light Theme Active',
+              style: TextStyle(color: subCol, fontSize: 12),
+            ),
+            value: isDark,
+            activeThumbColor: AuraColors.accentOrange,
+            onChanged: (val) async {
+              widget.themeNotifier.value = val ? ThemeMode.dark : ThemeMode.light;
+              await widget.storage.saveIsDarkMode(val);
+            },
           ),
         ),
-        const Card(
-          color: AuraColors.glassWhite,
+        const SizedBox(height: 8),
+        Card(
+          color: cardCol,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: AuraColors.border(context)),
+          ),
           child: ListTile(
-            title: Text('Developer', style: TextStyle(color: Colors.white)),
-            subtitle: Text('Aryan Patel', style: TextStyle(color: AuraColors.textSecondary)),
+            leading: const Icon(Icons.high_quality_rounded, color: AuraColors.accentOrange),
+            title: Text('Audio Quality', style: TextStyle(color: textCol)),
+            subtitle: Text('HD 320 kbps Extreme Quality', style: TextStyle(color: subCol)),
           ),
         ),
-        const Card(
-          color: AuraColors.glassWhite,
+        Card(
+          color: cardCol,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: AuraColors.border(context)),
+          ),
           child: ListTile(
-            title: Text('Platform Support', style: TextStyle(color: Colors.white)),
-            subtitle: Text('Android • iOS (Apple) • Windows • Web', style: TextStyle(color: AuraColors.textSecondary)),
+            leading: const Icon(Icons.storage_rounded, color: AuraColors.accentOrange),
+            title: Text('Storage & Data', style: TextStyle(color: textCol)),
+            subtitle: Text(
+              'Local Storage (Offline MP3s saved in Files App → AURA)',
+              style: TextStyle(color: subCol),
+            ),
+          ),
+        ),
+        Card(
+          color: cardCol,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: AuraColors.border(context)),
+          ),
+          child: ListTile(
+            leading: const Icon(Icons.person_rounded, color: AuraColors.accentOrange),
+            title: Text('Developer', style: TextStyle(color: textCol)),
+            subtitle: Text('Aryan Patel', style: TextStyle(color: subCol)),
+          ),
+        ),
+        Card(
+          color: cardCol,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: AuraColors.border(context)),
+          ),
+          child: ListTile(
+            leading: const Icon(Icons.devices_rounded, color: AuraColors.accentOrange),
+            title: Text('Platform Support', style: TextStyle(color: textCol)),
+            subtitle: Text('Android • iOS (Apple) • Windows • Web', style: TextStyle(color: subCol)),
           ),
         ),
       ],

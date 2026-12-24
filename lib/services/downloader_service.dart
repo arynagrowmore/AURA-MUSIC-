@@ -47,14 +47,21 @@ class DownloaderService extends ChangeNotifier {
 
   Future<Directory?> _getAuraDir({String? subFolder}) async {
     if (kIsWeb) return null;
-    Directory? base;
-    try {
-      base = await getDownloadsDirectory();
-    } catch (_) {}
-    base ??= await getApplicationDocumentsDirectory();
+    Directory base;
+    if (Platform.isIOS || Platform.isMacOS) {
+      base = await getApplicationDocumentsDirectory();
+    } else {
+      Directory? dl;
+      try {
+        dl = await getDownloadsDirectory();
+      } catch (_) {}
+      base = dl ?? await getApplicationDocumentsDirectory();
+    }
     final path = subFolder == null
-        ? '${base.path}${Platform.pathSeparator}AURA'
-        : '${base.path}${Platform.pathSeparator}AURA${Platform.pathSeparator}${_sanitize(subFolder)}';
+        ? (Platform.isIOS ? base.path : '${base.path}${Platform.pathSeparator}AURA')
+        : (Platform.isIOS
+            ? '${base.path}${Platform.pathSeparator}${_sanitize(subFolder)}'
+            : '${base.path}${Platform.pathSeparator}AURA${Platform.pathSeparator}${_sanitize(subFolder)}');
     final dir = Directory(path);
     if (!dir.existsSync()) dir.createSync(recursive: true);
     return dir;
@@ -218,7 +225,12 @@ class DownloaderService extends ChangeNotifier {
 
   Future<void> shareFile(String path, String name) async {
     if (kIsWeb) return;
-    await Share.shareXFiles([XFile(path)], text: 'Shared from AURA: $name');
+    final file = File(path);
+    if (!file.existsSync()) return;
+    await Share.shareXFiles(
+      [XFile(path)],
+      text: 'Shared from AURA: $name',
+    );
   }
 }
 

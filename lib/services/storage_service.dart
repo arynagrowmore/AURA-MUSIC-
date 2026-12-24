@@ -8,6 +8,7 @@ class StorageService {
   static const _keyRecent = 'aura_recent_v1';
   static const _keyDownloads = 'aura_downloads_v1';
   static const _keyUsername = 'aura_username_v1';
+  static const _keyDarkMode = 'aura_dark_mode_v1';
 
   Future<List<Song>> getFavorites() async {
     final prefs = await SharedPreferences.getInstance();
@@ -69,5 +70,15 @@ class StorageService {
   Future<void> saveUsername(String name) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyUsername, name.trim().isEmpty ? 'Aryan Patel' : name.trim());
+  }
+
+  Future<bool> getIsDarkMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_keyDarkMode) ?? true;
+  }
+
+  Future<void> saveIsDarkMode(bool isDark) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyDarkMode, isDark);
   }
 }

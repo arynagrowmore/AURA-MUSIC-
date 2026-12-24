@@ -11,6 +11,20 @@ class AuraColors {
   static const accentAmber = Color(0xFFFF8C3B);
   static const textPrimary = Color(0xFFFFFFFF);
   static const textSecondary = Color(0xFF9EA5B5);
+
+  static const lightBg = Color(0xFFF5F6FA);
+  static const lightCard = Color(0xFFFFFFFF);
+  static const lightBorder = Color(0xFFE2E5EE);
+  static const lightText = Color(0xFF11131A);
+  static const lightSubtext = Color(0xFF5F6678);
+
+  static bool isDark(BuildContext context) => Theme.of(context).brightness == Brightness.dark;
+  static Color bg(BuildContext context) => isDark(context) ? bgDeep : lightBg;
+  static Color card(BuildContext context) => isDark(context) ? surfaceCard : lightCard;
+  static Color elevated(BuildContext context) => isDark(context) ? surfaceElevated : lightCard;
+  static Color border(BuildContext context) => isDark(context) ? glassBorder : lightBorder;
+  static Color text(BuildContext context) => isDark(context) ? textPrimary : lightText;
+  static Color subtext(BuildContext context) => isDark(context) ? textSecondary : lightSubtext;
 }
 
 ThemeData buildAuraTheme() {
@@ -25,6 +39,26 @@ ThemeData buildAuraTheme() {
       onPrimary: Colors.black,
       onSecondary: Colors.black,
       onSurface: AuraColors.textPrimary,
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+    ),
+  );
+}
+
+ThemeData buildAuraLightTheme() {
+  return ThemeData(
+    brightness: Brightness.light,
+    scaffoldBackgroundColor: AuraColors.lightBg,
+    useMaterial3: true,
+    colorScheme: const ColorScheme.light(
+      primary: AuraColors.accentOrange,
+      secondary: AuraColors.accentAmber,
+      surface: AuraColors.lightCard,
+      onPrimary: Colors.white,
+      onSecondary: Colors.white,
+      onSurface: AuraColors.lightText,
     ),
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.transparent,

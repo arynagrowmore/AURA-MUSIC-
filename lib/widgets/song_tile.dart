@@ -32,6 +32,10 @@ class SongTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AuraColors.isDark(context);
+    final primaryText = AuraColors.text(context);
+    final secondaryText = AuraColors.subtext(context);
+
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 5),
       decoration: BoxDecoration(
@@ -39,17 +43,17 @@ class SongTile extends StatelessWidget {
         gradient: LinearGradient(
           colors: isPlayingNow
               ? [
-                  AuraColors.accentOrange.withValues(alpha: 0.22),
+                  AuraColors.accentOrange.withValues(alpha: isDark ? 0.22 : 0.14),
                   AuraColors.accentAmber.withValues(alpha: 0.06),
-                  AuraColors.surfaceCard,
+                  AuraColors.card(context),
                 ]
               : [
-                  AuraColors.surfaceElevated.withValues(alpha: 0.72),
-                  AuraColors.surfaceCard.withValues(alpha: 0.92),
+                  AuraColors.elevated(context).withValues(alpha: isDark ? 0.72 : 1.0),
+                  AuraColors.card(context),
                 ],
         ),
         border: Border.all(
-          color: isPlayingNow ? AuraColors.accentOrange : AuraColors.glassBorder,
+          color: isPlayingNow ? AuraColors.accentOrange : AuraColors.border(context),
           width: isPlayingNow ? 1.3 : 1,
         ),
       ),
@@ -99,7 +103,7 @@ class SongTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: isPlayingNow ? AuraColors.accentOrange : Colors.white,
+                        color: isPlayingNow ? AuraColors.accentOrange : primaryText,
                         fontWeight: FontWeight.w600,
                         fontSize: 15,
                       ),
@@ -109,7 +113,7 @@ class SongTile extends StatelessWidget {
                       song.artistName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AuraColors.textSecondary, fontSize: 12),
+                      style: TextStyle(color: secondaryText, fontSize: 12),
                     ),
                   ],
                 ),
@@ -129,14 +133,14 @@ class SongTile extends StatelessWidget {
                     TrackDownloadStatus.failed =>
                       const Icon(Icons.error_outline_rounded, color: Color(0xFFFF6B6B)),
                     TrackDownloadStatus.idle =>
-                      Icon(Icons.download_rounded, color: Colors.white.withValues(alpha: 0.85)),
+                      Icon(Icons.download_rounded, color: primaryText.withValues(alpha: 0.8)),
                   },
                 ),
               if (onAddToPlaylistTap != null)
                 IconButton(
                   iconSize: 22,
                   onPressed: onAddToPlaylistTap,
-                  icon: Icon(Icons.playlist_add_rounded, color: Colors.white.withValues(alpha: 0.85)),
+                  icon: Icon(Icons.playlist_add_rounded, color: primaryText.withValues(alpha: 0.8)),
                 ),
               if (onShareTap != null)
                 IconButton(
@@ -155,7 +159,7 @@ class SongTile extends StatelessWidget {
                 onPressed: onFavoriteTap,
                 icon: Icon(
                   isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                  color: isFavorite ? AuraColors.accentOrange : Colors.white.withValues(alpha: 0.8),
+                  color: isFavorite ? AuraColors.accentOrange : primaryText.withValues(alpha: 0.75),
                 ),
               ),
             ],

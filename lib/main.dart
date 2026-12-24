@@ -13,6 +13,8 @@ Future<void> main() async {
   final storage = StorageService();
   final downloader = DownloaderService(storage);
   await downloader.init();
+  final isDark = await storage.getIsDarkMode();
+  final themeNotifier = ValueNotifier<ThemeMode>(isDark ? ThemeMode.dark : ThemeMode.light);
 
   AuraAudioHandler? audioHandler;
   if (!kIsWeb) {
@@ -30,32 +32,47 @@ Future<void> main() async {
 
   final player = PlayerService(downloader, audioHandler: audioHandler);
 
-  runApp(AuraApp(storage: storage, downloader: downloader, player: player));
+  runApp(AuraApp(
+    storage: storage,
+    downloader: downloader,
+    player: player,
+    themeNotifier: themeNotifier,
+  ));
 }
 
 class AuraApp extends StatelessWidget {
   final StorageService storage;
   final DownloaderService downloader;
   final PlayerService player;
+  final ValueNotifier<ThemeMode> themeNotifier;
 
   const AuraApp({
     super.key,
     required this.storage,
     required this.downloader,
     required this.player,
+    required this.themeNotifier,
   });
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'AURA',
-      debugShowCheckedModeBanner: false,
-      theme: buildAuraTheme(),
-      home: HomeShell(
-        storage: storage,
-        downloader: downloader,
-        player: player,
-      ),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeNotifier,
+      builder: (_, mode, __) {
+        return MaterialApp(
+          title: 'AURA',
+          debugShowCheckedModeBanner: false,
+          theme: buildAuraLightTheme(),
+          darkTheme: buildAuraTheme(),
+          themeMode: mode,
+          home: HomeShell(
+            storage: storage,
+            downloader: downloader,
+            player: player,
+            themeNotifier: themeNotifier,
+          ),
+        );
+      },
     );
   }
 }
