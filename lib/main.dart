@@ -1,5 +1,8 @@
+import 'package:audio_service/audio_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'screens/home_shell.dart';
+import 'services/aura_audio_handler.dart';
 import 'services/downloader_service.dart';
 import 'services/player_service.dart';
 import 'services/storage_service.dart';
@@ -10,7 +13,22 @@ Future<void> main() async {
   final storage = StorageService();
   final downloader = DownloaderService(storage);
   await downloader.init();
-  final player = PlayerService(downloader);
+
+  AuraAudioHandler? audioHandler;
+  if (!kIsWeb) {
+    try {
+      audioHandler = await AudioService.init(
+        builder: () => AuraAudioHandler(),
+        config: const AudioServiceConfig(
+          androidNotificationChannelId: 'com.aura.music.channel.audio',
+          androidNotificationChannelName: 'AURA Playback',
+          androidNotificationOngoing: true,
+        ),
+      );
+    } catch (_) {}
+  }
+
+  final player = PlayerService(downloader, audioHandler: audioHandler);
 
   runApp(AuraApp(storage: storage, downloader: downloader, player: player));
 }

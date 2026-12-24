@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import '../models/song.dart';
+import 'aura_audio_handler.dart';
 import 'downloader_service.dart';
 import 'music_api.dart';
 
@@ -12,6 +13,7 @@ enum AuraRepeatMode { off, all, one }
 class PlayerService extends ChangeNotifier {
   final AudioPlayer _audio = AudioPlayer();
   final DownloaderService _downloader;
+  final AuraAudioHandler? audioHandler;
 
   List<Song> queue = [];
   Song? currentSong;
@@ -29,12 +31,19 @@ class PlayerService extends ChangeNotifier {
   int sleepRemainingSec = 0;
   Timer? _sleepTimer;
 
-  PlayerService(this._downloader) {
+  PlayerService(this._downloader, {this.audioHandler}) {
     _configureAudioSession();
+    audioHandler?.onPlayCallback = () async => await _audio.resume();
+    audioHandler?.onPauseCallback = () async => await _audio.pause();
+    audioHandler?.onNextCallback = () async => await next();
+    audioHandler?.onPreviousCallback = () async => await previous();
+    audioHandler?.onSeekCallback = (pos) async => await seekTo(pos);
+
     _audio.onPlayerStateChanged.listen((state) {
       final playing = state == PlayerState.playing;
       if (isPlaying != playing) {
         isPlaying = playing;
+        audioHandler?.updatePlayback(isPlaying: isPlaying, position: position, duration: duration);
         notifyListeners();
       }
     });
@@ -43,6 +52,7 @@ class PlayerService extends ChangeNotifier {
     });
     _audio.onDurationChanged.listen((dur) {
       durationNotifier.value = dur;
+      audioHandler?.updatePlayback(isPlaying: isPlaying, position: position, duration: dur);
     });
     _audio.onPlayerComplete.listen((_) => _handleTrackComplete());
   }
@@ -84,6 +94,8 @@ class PlayerService extends ChangeNotifier {
 
     currentSong = resolvedSong;
     positionNotifier.value = Duration.zero;
+    audioHandler?.updateNowPlaying(resolvedSong, duration);
+    audioHandler?.updatePlayback(isPlaying: true, position: Duration.zero, duration: duration);
     notifyListeners();
 
     final src = resolvedSong.streamUrl;
@@ -104,6 +116,14 @@ class PlayerService extends ChangeNotifier {
 
   Future<void> seekTo(Duration target) async {
     await _audio.seek(target);
+    positionNotifier.value = target;
+    audioHandler?.updatePlayback(isPlaying: isPlaying, position: target, duration: duration);
+  }
+
+  Future<void> seekBySeconds(int seconds) async {
+    final maxMs = duration.inMilliseconds;
+    final nextMs = (position.inMilliseconds + seconds * 1000).clamp(0, maxMs > 0 ? maxMs : 999999999);
+    await seekTo(Duration(milliseconds: nextMs));
   }
 
   Future<void> next() async {

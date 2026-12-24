@@ -348,19 +348,24 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                             ),
                           ),
                           IconButton(
-                            iconSize: 38,
+                            iconSize: 32,
                             onPressed: widget.player.previous,
                             icon: const Icon(Icons.skip_previous_rounded, color: Colors.white),
                           ),
+                          IconButton(
+                            iconSize: 28,
+                            onPressed: () => widget.player.seekBySeconds(-10),
+                            icon: const Icon(Icons.replay_10_rounded, color: Colors.white70),
+                          ),
                           Container(
-                            width: 70,
-                            height: 70,
+                            width: 68,
+                            height: 68,
                             decoration: const BoxDecoration(
                               shape: BoxShape.circle,
                               gradient: LinearGradient(colors: [AuraColors.accentOrange, AuraColors.accentAmber]),
                             ),
                             child: IconButton(
-                              iconSize: 38,
+                              iconSize: 36,
                               onPressed: widget.player.togglePlayPause,
                               icon: Icon(
                                 widget.player.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
@@ -369,7 +374,12 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                             ),
                           ),
                           IconButton(
-                            iconSize: 38,
+                            iconSize: 28,
+                            onPressed: () => widget.player.seekBySeconds(10),
+                            icon: const Icon(Icons.forward_10_rounded, color: Colors.white70),
+                          ),
+                          IconButton(
+                            iconSize: 32,
                             onPressed: widget.player.next,
                             icon: const Icon(Icons.skip_next_rounded, color: Colors.white),
                           ),
