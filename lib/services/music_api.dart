@@ -125,12 +125,14 @@ class MusicApi {
         'p': '1',
         'cc': 'in',
       });
-      final res = await http.get(uri).timeout(const Duration(seconds: 12));
+      final res = await http.get(uri, headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+      }).timeout(const Duration(seconds: 12));
       if (res.statusCode != 200) return [];
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       final results = data['results'] as List<dynamic>? ?? [];
       return results.whereType<Map<String, dynamic>>().map((item) {
-        final id = item['id']?.toString() ?? '';
+        final id = (item['albumid'] ?? item['id'])?.toString() ?? '';
         final title = _cleanText(item['title']?.toString()).ifEmpty('Movie / Album');
         final subtitle = _cleanText(item['music']?.toString()).ifEmpty(item['year']?.toString() ?? 'Album');
         final img = (item['image']?.toString() ?? '')
@@ -192,7 +194,9 @@ class MusicApi {
                 'cc': 'in',
               },
       );
-      final res = await http.get(uri).timeout(const Duration(seconds: 15));
+      final res = await http.get(uri, headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+      }).timeout(const Duration(seconds: 15));
       if (res.statusCode != 200) return [];
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       final songs = data['songs'] as List<dynamic>? ?? [];
