@@ -1,0 +1,121 @@
+import 'dart:convert';
+import 'package:dart_des/dart_des.dart';
+import 'package:http/http.dart' as http;
+import '../models/song.dart';
+
+class MusicApi {
+  static const _baseUrl = 'https://www.jiosaavn.com/api.php';
+
+  static String ensure320KbpsUrl(String url) {
+    if (url.isEmpty) return '';
+    var hq = url.trim().replaceFirst('http://', 'https://');
+    hq = hq
+        .replaceAllMapped(RegExp(r'_\d+(_p)?\.(mp4|m4a|mp3)'), (m) => '_320.${m.group(2)}')
+        .replaceAll(RegExp(r'_\d+(_p)?$'), '_320');
+    if (!hq.contains('_320')) {
+      hq = hq
+          .replaceAll('.mp4', '_320.mp4')
+          .replaceAll('.m4a', '_320.m4a')
+          .replaceAll('.mp3', '_320.mp3');
+    }
+    return hq;
+  }
+
+  static String decryptMediaUrl(String? encryptedUrl) {
+    if (encryptedUrl == null || encryptedUrl.isEmpty) return '';
+    try {
+      final des = DES(
+        key: utf8.encode('38346591'),
+        mode: DESMode.ECB,
+        paddingType: DESPaddingType.PKCS5,
+      );
+      final decoded = base64Decode(encryptedUrl.trim());
+      final decrypted = utf8.decode(des.decrypt(decoded));
+      return ensure320KbpsUrl(decrypted);
+    } catch (_) {
+      return '';
+    }
+  }
+
+  static String _cleanText(String? raw) {
+    if (raw == null) return '';
+    return raw
+        .replaceAll('&quot;', '"')
+        .replaceAll('&amp;', '&')
+        .replaceAll('&#039;', "'")
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .trim();
+  }
+
+  static Future<List<Song>> searchSongs(String query, {int page = 1, int limit = 30}) async {
+    final uri = Uri.parse(_baseUrl).replace(queryParameters: {
+      'q': query,
+      '__call': 'search.getResults',
+      '_format': 'json',
+      'n': '$limit',
+      'p': '$page',
+      'cc': 'in',
+    });
+
+    final response = await http.get(uri, headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+    }).timeout(const Duration(seconds: 15));
+
+    if (response.statusCode != 200) {
+      throw Exception('HTTP ${response.statusCode}');
+    }
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final results = data['results'] as List<dynamic>? ?? [];
+    final songs = <Song>[];
+    for (final item in results) {
+      if (item is! Map<String, dynamic>) continue;
+      final id = item['id']?.toString() ?? '';
+      final stream = decryptMediaUrl(item['encrypted_media_url']?.toString());
+      if (id.isEmpty || stream.isEmpty) continue;
+      final rawImage = (item['image']?.toString() ?? '')
+          .replaceFirst('http://', 'https://')
+          .replaceAll('150x150', '500x500')
+          .replaceAll('50x50', '500x500');
+      songs.add(
+        Song(
+          trackId: id,
+          trackName: _cleanText(item['song']?.toString()).ifEmpty('Unknown Track'),
+          artistName: _cleanText(item['singers']?.toString()).ifEmpty('Unknown Artist'),
+          artworkUrl: rawImage,
+          streamUrl: stream,
+        ),
+      );
+    }
+    return songs;
+  }
+
+  static Future<String> getLyrics(String songId) async {
+    try {
+      final uri = Uri.parse(_baseUrl).replace(queryParameters: {
+        'lyrics_id': songId,
+        '__call': 'lyrics.getLyrics',
+        '_format': 'json',
+        'cc': 'in',
+      });
+      final response = await http.get(uri).timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200) return 'Lyrics not available.';
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final raw = (data['lyrics'] ?? data['snippet'])?.toString() ?? '';
+      final cleaned = raw
+          .replaceAll('<br>', '\n')
+          .replaceAll('<br/>', '\n')
+          .replaceAll('<br />', '\n')
+          .replaceAll(RegExp(r'<[^>]*>'), '')
+          .trim();
+      return cleaned.isEmpty ? 'Lyrics not available for this track.' : cleaned;
+    } catch (_) {
+      return 'Unable to load lyrics. Check your connection.';
+    }
+  }
+}
+
+extension _StrFallback on String {
+  String ifEmpty(String fallback) => isEmpty ? fallback : this;
+}

@@ -1,0 +1,983 @@
+import 'package:flutter/material.dart';
+import '../models/song.dart';
+import '../services/downloader_service.dart';
+import '../services/music_api.dart';
+import '../services/player_service.dart';
+import '../services/storage_service.dart';
+import '../theme/aura_theme.dart';
+import '../widgets/full_player_sheet.dart';
+import '../widgets/song_tile.dart';
+
+class HomeShell extends StatefulWidget {
+  final StorageService storage;
+  final DownloaderService downloader;
+  final PlayerService player;
+
+  const HomeShell({
+    super.key,
+    required this.storage,
+    required this.downloader,
+    required this.player,
+  });
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int _tabIndex = 0;
+  String _username = 'Aryan Patel';
+  List<Song> _homeSongs = [];
+  List<Song> _searchSongs = [];
+  List<Song> _favorites = [];
+  List<Song> _recentSongs = [];
+  List<Playlist> _playlists = [];
+  String? _selectedPlaylistId;
+  bool _showOffline = false;
+  bool _loading = false;
+  String _activeArtist = 'All';
+  final _searchCtrl = TextEditingController();
+
+  static const _artists = [
+    'All',
+    'Arijit Singh',
+    'Yo Yo Honey Singh',
+    'Atif Aslam',
+    'Shreya Ghoshal',
+    'Sidhu Moose Wala',
+    'Karan Aujla',
+    'Pritam',
+    'Jubin Nautiyal',
+  ];
+
+  static const _trendingTags = [
+    'Arijit Singh',
+    'Yo Yo Honey Singh',
+    'Punjabi Hits',
+    '90s Evergreen',
+    'Lo-Fi Chill',
+    'Karan Aujla',
+    'Romantic Hits',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _initData();
+  }
+
+  Future<void> _initData() async {
+    _username = await widget.storage.getUsername();
+    _favorites = await widget.storage.getFavorites();
+    _playlists = await widget.storage.getPlaylists();
+    _recentSongs = await widget.storage.getRecentSongs();
+    if (mounted) setState(() {});
+    await _fetchHome('Latest Hindi Hits 2025');
+  }
+
+  Future<void> _fetchHome(String query) async {
+    setState(() => _loading = true);
+    try {
+      final res = await MusicApi.searchSongs(query);
+      if (mounted) setState(() => _homeSongs = res);
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _performSearch(String query) async {
+    if (query.trim().isEmpty) return;
+    setState(() => _loading = true);
+    try {
+      final res = await MusicApi.searchSongs(query.trim());
+      if (mounted) setState(() => _searchSongs = res);
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  bool _isFav(Song s) => _favorites.any((f) => f.trackId == s.trackId);
+
+  Future<void> _toggleFav(Song s) async {
+    setState(() {
+      if (_isFav(s)) {
+        _favorites.removeWhere((f) => f.trackId == s.trackId);
+      } else {
+        _favorites.insert(0, s);
+      }
+    });
+    await widget.storage.saveFavorites(_favorites);
+  }
+
+  Future<void> _playSong(Song s, List<Song> list, {bool recordRecent = false}) async {
+    await widget.player.play(s, playlist: list);
+    if (recordRecent) {
+      _recentSongs = [s, ..._recentSongs.where((r) => r.trackId != s.trackId)].take(15).toList();
+      await widget.storage.saveRecentSongs(_recentSongs);
+      if (mounted) setState(() {});
+    }
+  }
+
+  void _openFullPlayer() {
+    if (widget.player.currentSong == null) return;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => FullPlayerSheet(
+        player: widget.player,
+        downloader: widget.downloader,
+        isFavorite: _isFav,
+        onToggleFavorite: _toggleFav,
+        onAddToPlaylist: _showAddToPlaylistDialog,
+      ),
+    );
+  }
+
+  Future<void> _showCreatePlaylistDialog({Song? pendingSong}) async {
+    final nameCtrl = TextEditingController();
+    final descCtrl = TextEditingController();
+    await showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: AuraColors.surfaceCard,
+        title: const Text('Create Playlist', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              style: const TextStyle(color: Colors.white),
+              decoration: const InputDecoration(labelText: 'Playlist Name'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: descCtrl,
+              style: const TextStyle(color: Colors.white),
+              decoration: const InputDecoration(labelText: 'Description (optional)'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () async {
+              final name = nameCtrl.text.trim();
+              if (name.isEmpty) return;
+              final pl = Playlist(
+                id: DateTime.now().microsecondsSinceEpoch.toString(),
+                name: name,
+                description: descCtrl.text.trim(),
+                songs: pendingSong != null ? [pendingSong] : [],
+                createdAt: DateTime.now().millisecondsSinceEpoch,
+              );
+              _playlists = [pl, ..._playlists];
+              await widget.storage.savePlaylists(_playlists);
+              if (mounted) {
+                setState(() {});
+                Navigator.pop(context);
+              }
+            },
+            child: const Text('Create'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAddToPlaylistDialog(Song song) {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: AuraColors.surfaceCard,
+        title: Text('Add "${song.trackName}"',
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white)),
+        content: SizedBox(
+          width: 340,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.add_circle_outline_rounded, color: AuraColors.accentOrange),
+                title: const Text('Create New Playlist', style: TextStyle(color: AuraColors.accentOrange)),
+                onTap: () {
+                  Navigator.pop(context);
+                  _showCreatePlaylistDialog(pendingSong: song);
+                },
+              ),
+              if (_playlists.isNotEmpty)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 240),
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: _playlists
+                        .map(
+                          (pl) => ListTile(
+                            leading: const Icon(Icons.queue_music_rounded, color: Colors.white70),
+                            title: Text(pl.name, style: const TextStyle(color: Colors.white)),
+                            subtitle: Text('${pl.songs.length} songs',
+                                style: const TextStyle(color: AuraColors.textSecondary, fontSize: 12)),
+                            onTap: () async {
+                              if (!pl.songs.any((x) => x.trackId == song.trackId)) {
+                                _playlists = _playlists
+                                    .map((p) => p.id == pl.id ? p.copyWith(songs: [...p.songs, song]) : p)
+                                    .toList();
+                                await widget.storage.savePlaylists(_playlists);
+                                if (mounted) setState(() {});
+                              }
+                              if (mounted) Navigator.pop(context);
+                            },
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isWide = MediaQuery.of(context).size.width >= 720;
+
+    return ListenableBuilder(
+      listenable: Listenable.merge([widget.player, widget.downloader]),
+      builder: (context, _) {
+        final bodyContent = Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: switch (_tabIndex) {
+              0 => _buildHomeTab(),
+              1 => _buildSearchTab(),
+              2 => _buildPlaylistsTab(),
+              3 => _buildFavoritesTab(),
+              _ => _buildSettingsTab(),
+            },
+          ),
+        );
+
+        return Scaffold(
+          backgroundColor: AuraColors.bgDeep,
+          body: SafeArea(
+            child: Row(
+              children: [
+                if (isWide)
+                  NavigationRail(
+                    backgroundColor: const Color(0xFF0A0B10),
+                    selectedIndex: _tabIndex,
+                    onDestinationSelected: (i) => setState(() => _tabIndex = i),
+                    labelType: NavigationRailLabelType.all,
+                    indicatorColor: AuraColors.accentOrange.withValues(alpha: 0.2),
+                    selectedIconTheme: const IconThemeData(color: AuraColors.accentOrange),
+                    selectedLabelTextStyle: const TextStyle(color: AuraColors.accentOrange, fontSize: 12),
+                    unselectedIconTheme: const IconThemeData(color: AuraColors.textSecondary),
+                    unselectedLabelTextStyle: const TextStyle(color: AuraColors.textSecondary, fontSize: 12),
+                    leading: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.asset('assets/aura_logo.png', width: 42, height: 42, fit: BoxFit.cover),
+                      ),
+                    ),
+                    destinations: const [
+                      NavigationRailDestination(icon: Icon(Icons.home_rounded), label: Text('Home')),
+                      NavigationRailDestination(icon: Icon(Icons.search_rounded), label: Text('Search')),
+                      NavigationRailDestination(icon: Icon(Icons.queue_music_rounded), label: Text('Library')),
+                      NavigationRailDestination(icon: Icon(Icons.favorite_rounded), label: Text('Favorites')),
+                      NavigationRailDestination(icon: Icon(Icons.settings_rounded), label: Text('Settings')),
+                    ],
+                  ),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Expanded(child: bodyContent),
+                      if (widget.downloader.batchState != null) _buildBatchBanner(widget.downloader.batchState!),
+                      if (widget.player.currentSong != null) _buildMiniPlayer(widget.player.currentSong!),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          bottomNavigationBar: isWide
+              ? null
+              : NavigationBar(
+                  backgroundColor: const Color(0xFF0B0C12),
+                  selectedIndex: _tabIndex,
+                  onDestinationSelected: (i) => setState(() => _tabIndex = i),
+                  indicatorColor: AuraColors.accentOrange.withValues(alpha: 0.18),
+                  destinations: const [
+                    NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Home'),
+                    NavigationDestination(icon: Icon(Icons.search_rounded), label: 'Search'),
+                    NavigationDestination(icon: Icon(Icons.queue_music_rounded), label: 'Library'),
+                    NavigationDestination(icon: Icon(Icons.favorite_rounded), label: 'Favorites'),
+                    NavigationDestination(icon: Icon(Icons.settings_rounded), label: 'Settings'),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+
+  Widget _buildHomeTab() {
+    final hero = _homeSongs.firstOrNull;
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      children: [
+        Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.asset('assets/aura_logo.png', width: 44, height: 44, fit: BoxFit.cover),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('AURA',
+                      style: TextStyle(
+                        color: AuraColors.accentOrange,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 2,
+                      )),
+                  Text('Hey $_username • Pure sound, your vibe',
+                      style: const TextStyle(color: AuraColors.textSecondary, fontSize: 12)),
+                ],
+              ),
+            ),
+            InkWell(
+              onTap: () => setState(() => _tabIndex = 4),
+              borderRadius: BorderRadius.circular(22),
+              child: CircleAvatar(
+                radius: 20,
+                backgroundColor: AuraColors.glassWhite,
+                child: Text(_username.isNotEmpty ? _username[0].toUpperCase() : 'A',
+                    style: const TextStyle(color: AuraColors.accentOrange, fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        ),
+        if (hero != null) ...[
+          const SizedBox(height: 18),
+          Container(
+            height: 176,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: AuraColors.accentOrange.withValues(alpha: 0.7)),
+              image: hero.artworkUrl.isNotEmpty
+                  ? DecorationImage(image: NetworkImage(hero.artworkUrl), fit: BoxFit.cover)
+                  : null,
+            ),
+            child: Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(22),
+                gradient: const LinearGradient(
+                  colors: [Color(0xEE08090D), Color(0xCC0C0D14), Color(0x4408090D)],
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AuraColors.accentOrange.withValues(alpha: 0.22),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AuraColors.accentOrange),
+                    ),
+                    child: const Text('TRENDING #1',
+                        style: TextStyle(color: AuraColors.accentAmber, fontSize: 10, fontWeight: FontWeight.bold)),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(hero.trackName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                      Text(hero.artistName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: AuraColors.textSecondary, fontSize: 13)),
+                    ],
+                  ),
+                  FilledButton.icon(
+                    onPressed: () => _playSong(hero, _homeSongs),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AuraColors.accentOrange,
+                      foregroundColor: Colors.black,
+                    ),
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: const Text('Play Now', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 20),
+        const Text('Popular Artists', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 40,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: _artists.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (_, i) {
+              final artist = _artists[i];
+              final active = _activeArtist == artist;
+              return ChoiceChip(
+                label: Text(artist),
+                selected: active,
+                selectedColor: AuraColors.accentOrange,
+                backgroundColor: AuraColors.glassWhite,
+                labelStyle: TextStyle(
+                  color: active ? Colors.black : Colors.white,
+                  fontWeight: active ? FontWeight.bold : FontWeight.normal,
+                ),
+                onSelected: (_) {
+                  setState(() => _activeArtist = artist);
+                  _fetchHome(artist == 'All' ? 'Bollywood Latest Hits' : artist);
+                },
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 18),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              _activeArtist == 'All' ? 'Top Tracks: Mix' : 'Top Tracks: $_activeArtist',
+              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            if (_homeSongs.isNotEmpty)
+              OutlinedButton.icon(
+                onPressed: () => widget.downloader.downloadAllAsZip(_homeSongs, _activeArtist),
+                icon: const Icon(Icons.folder_zip_rounded, size: 16),
+                label: const Text('Download ZIP'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (_loading)
+          const Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(child: CircularProgressIndicator(color: AuraColors.accentOrange)),
+          )
+        else
+          ..._homeSongs.map(
+            (song) => SongTile(
+              song: song,
+              isFavorite: _isFav(song),
+              isPlayingNow: widget.player.currentSong?.trackId == song.trackId,
+              downloadStatus: widget.downloader.statusMap[song.trackId] ?? TrackDownloadStatus.idle,
+              onTap: () => _playSong(song, _homeSongs),
+              onFavoriteTap: () => _toggleFav(song),
+              onDownloadTap: () => widget.downloader.downloadSingle(song),
+              onAddToPlaylistTap: () => _showAddToPlaylistDialog(song),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildSearchTab() {
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      children: [
+        const Text('Search', style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _searchCtrl,
+          style: const TextStyle(color: Colors.white),
+          textInputAction: TextInputAction.search,
+          onSubmitted: _performSearch,
+          decoration: InputDecoration(
+            hintText: 'What do you want to listen to?',
+            hintStyle: const TextStyle(color: AuraColors.textSecondary),
+            prefixIcon: const Icon(Icons.search_rounded, color: Colors.white),
+            suffixIcon: _searchCtrl.text.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.close_rounded, color: Colors.white),
+                    onPressed: () {
+                      _searchCtrl.clear();
+                      setState(() => _searchSongs = []);
+                    },
+                  )
+                : null,
+            filled: true,
+            fillColor: AuraColors.glassWhite,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(28),
+              borderSide: const BorderSide(color: AuraColors.glassBorder),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(28),
+              borderSide: const BorderSide(color: AuraColors.accentOrange),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text('Trending Searches', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: _trendingTags
+              .map(
+                (t) => ActionChip(
+                  label: Text(t, style: const TextStyle(color: Colors.white)),
+                  backgroundColor: AuraColors.glassWhite,
+                  onPressed: () {
+                    _searchCtrl.text = t;
+                    _performSearch(t);
+                  },
+                ),
+              )
+              .toList(),
+        ),
+        const SizedBox(height: 16),
+        if (_loading)
+          const Center(child: CircularProgressIndicator(color: AuraColors.accentOrange))
+        else
+          ..._searchSongs.map(
+            (song) => SongTile(
+              song: song,
+              isFavorite: _isFav(song),
+              isPlayingNow: widget.player.currentSong?.trackId == song.trackId,
+              downloadStatus: widget.downloader.statusMap[song.trackId] ?? TrackDownloadStatus.idle,
+              onTap: () => _playSong(song, _searchSongs, recordRecent: true),
+              onFavoriteTap: () => _toggleFav(song),
+              onDownloadTap: () => widget.downloader.downloadSingle(song),
+              onAddToPlaylistTap: () => _showAddToPlaylistDialog(song),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildPlaylistsTab() {
+    final selected = _playlists.where((p) => p.id == _selectedPlaylistId).firstOrNull;
+    if (selected != null) {
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(
+            children: [
+              IconButton(
+                onPressed: () => setState(() => _selectedPlaylistId = null),
+                icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+              ),
+              Expanded(
+                child: Text(selected.name,
+                    style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+              ),
+              IconButton(
+                onPressed: () async {
+                  _playlists.removeWhere((p) => p.id == selected.id);
+                  _selectedPlaylistId = null;
+                  await widget.storage.savePlaylists(_playlists);
+                  setState(() {});
+                },
+                icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFFF6B6B)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: selected.songs.isEmpty ? null : () => _playSong(selected.songs.first, selected.songs),
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text('Play All'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: selected.songs.isEmpty
+                      ? null
+                      : () => widget.downloader.downloadAllAsZip(selected.songs, selected.name),
+                  icon: const Icon(Icons.folder_zip_rounded),
+                  label: const Text('Download ZIP'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          ...selected.songs.map(
+            (song) => SongTile(
+              song: song,
+              isFavorite: _isFav(song),
+              isPlayingNow: widget.player.currentSong?.trackId == song.trackId,
+              downloadStatus: widget.downloader.statusMap[song.trackId] ?? TrackDownloadStatus.idle,
+              onTap: () => _playSong(song, selected.songs),
+              onFavoriteTap: () => _toggleFav(song),
+              onDownloadTap: () => widget.downloader.downloadSingle(song, subFolder: selected.name),
+              onRemoveTap: () async {
+                _playlists = _playlists
+                    .map((p) => p.id == selected.id
+                        ? p.copyWith(songs: p.songs.where((s) => s.trackId != song.trackId).toList())
+                        : p)
+                    .toList();
+                await widget.storage.savePlaylists(_playlists);
+                setState(() {});
+              },
+            ),
+          ),
+        ],
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(value: false, label: Text('Playlists (${_playlists.length})')),
+                  ButtonSegment(value: true, label: Text('Offline (${widget.downloader.downloadedTracks.length})')),
+                ],
+                selected: {_showOffline},
+                onSelectionChanged: (s) => setState(() => _showOffline = s.first),
+              ),
+            ),
+            if (!_showOffline) ...[
+              const SizedBox(width: 8),
+              FilledButton.icon(
+                onPressed: () => _showCreatePlaylistDialog(),
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('New'),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 16),
+        if (_showOffline) ...[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Offline MP3s',
+                  style: TextStyle(color: AuraColors.accentOrange, fontSize: 26, fontWeight: FontWeight.bold)),
+              if (widget.downloader.downloadedTracks.isNotEmpty)
+                FilledButton.icon(
+                  onPressed: () {
+                    final list = widget.downloader.downloadedTracks.map((t) => t.song).toList();
+                    _playSong(list.first, list);
+                  },
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text('Play All'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ...widget.downloader.downloadedTracks.map(
+            (t) => SongTile(
+              song: t.song,
+              isFavorite: _isFav(t.song),
+              isPlayingNow: widget.player.currentSong?.trackId == t.song.trackId,
+              downloadStatus: TrackDownloadStatus.downloaded,
+              onTap: () => _playSong(
+                t.song,
+                widget.downloader.downloadedTracks.map((x) => x.song).toList(),
+              ),
+              onFavoriteTap: () => _toggleFav(t.song),
+              onShareTap: () => widget.downloader.shareFile(t.localPath, t.fileName),
+              onRemoveTap: () => widget.downloader.removeDownload(t),
+            ),
+          ),
+        ] else ...[
+          const Text('Playlists',
+              style: TextStyle(color: AuraColors.accentOrange, fontSize: 28, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          ..._playlists.map(
+            (pl) => Card(
+              color: AuraColors.surfaceCard,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: AuraColors.glassBorder),
+              ),
+              child: ListTile(
+                onTap: () => setState(() => _selectedPlaylistId = pl.id),
+                leading: const Icon(Icons.queue_music_rounded, color: AuraColors.accentOrange, size: 32),
+                title: Text(pl.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                subtitle: Text('${pl.songs.length} songs', style: const TextStyle(color: AuraColors.textSecondary)),
+                trailing: IconButton(
+                  icon: const Icon(Icons.folder_zip_rounded, color: AuraColors.accentOrange),
+                  onPressed: pl.songs.isEmpty ? null : () => widget.downloader.downloadAllAsZip(pl.songs, pl.name),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildFavoritesTab() {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text('Favorite Songs',
+            style: TextStyle(color: AuraColors.accentOrange, fontSize: 30, fontWeight: FontWeight.bold)),
+        Text('${_favorites.length} loved tracks', style: const TextStyle(color: AuraColors.textSecondary)),
+        const SizedBox(height: 14),
+        if (_favorites.isNotEmpty)
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => _playSong(_favorites.first, _favorites),
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text('Play All'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => widget.downloader.downloadAllAsZip(_favorites, 'Favorites'),
+                  icon: const Icon(Icons.folder_zip_rounded),
+                  label: const Text('Download ZIP'),
+                ),
+              ),
+            ],
+          ),
+        const SizedBox(height: 12),
+        ..._favorites.map(
+          (song) => SongTile(
+            song: song,
+            isFavorite: true,
+            isPlayingNow: widget.player.currentSong?.trackId == song.trackId,
+            downloadStatus: widget.downloader.statusMap[song.trackId] ?? TrackDownloadStatus.idle,
+            onTap: () => _playSong(song, _favorites),
+            onFavoriteTap: () => _toggleFav(song),
+            onDownloadTap: () => widget.downloader.downloadSingle(song, subFolder: 'Favorites'),
+            onAddToPlaylistTap: () => _showAddToPlaylistDialog(song),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSettingsTab() {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text('Settings',
+            style: TextStyle(color: AuraColors.accentOrange, fontSize: 30, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 16),
+        Card(
+          color: AuraColors.glassWhite,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: AuraColors.accentOrange.withValues(alpha: 0.4)),
+          ),
+          child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: AuraColors.accentOrange,
+              child: Text(_username.isNotEmpty ? _username[0].toUpperCase() : 'A',
+                  style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+            ),
+            title: Text(_username, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            subtitle: const Text('Tap to edit profile name', style: TextStyle(color: AuraColors.textSecondary)),
+            trailing: const Icon(Icons.edit_rounded, color: AuraColors.accentOrange),
+            onTap: () async {
+              final ctrl = TextEditingController(text: _username);
+              await showDialog(
+                context: context,
+                builder: (_) => AlertDialog(
+                  backgroundColor: AuraColors.surfaceCard,
+                  title: const Text('Edit Profile Name', style: TextStyle(color: Colors.white)),
+                  content: TextField(controller: ctrl, style: const TextStyle(color: Colors.white)),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+                    FilledButton(
+                      onPressed: () async {
+                        await widget.storage.saveUsername(ctrl.text);
+                        _username = await widget.storage.getUsername();
+                        if (mounted) {
+                          setState(() {});
+                          Navigator.pop(context);
+                        }
+                      },
+                      child: const Text('Save'),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Card(
+          color: AuraColors.glassWhite,
+          child: ListTile(
+            title: Text('Audio Quality', style: TextStyle(color: Colors.white)),
+            subtitle: Text('HD 320 kbps Extreme Quality', style: TextStyle(color: AuraColors.textSecondary)),
+          ),
+        ),
+        const Card(
+          color: AuraColors.glassWhite,
+          child: ListTile(
+            title: Text('Developer', style: TextStyle(color: Colors.white)),
+            subtitle: Text('Aryan Patel', style: TextStyle(color: AuraColors.textSecondary)),
+          ),
+        ),
+        const Card(
+          color: AuraColors.glassWhite,
+          child: ListTile(
+            title: Text('Platform Support', style: TextStyle(color: Colors.white)),
+            subtitle: Text('Android • iOS (Apple) • Windows • Web', style: TextStyle(color: AuraColors.textSecondary)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBatchBanner(BatchDownloadState b) {
+    final pct = b.total > 0 ? (b.completed + b.failed) / b.total : 0.0;
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AuraColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AuraColors.accentOrange.withValues(alpha: 0.5)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Icon(b.isRunning ? Icons.download_rounded : Icons.folder_zip_rounded, color: AuraColors.accentOrange),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      b.isRunning
+                          ? 'Downloading & Zipping (${b.completed}/${b.total})'
+                          : (b.zipFileName ?? 'Saved ${b.completed}/${b.total} MP3s'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                    Text('${b.title} • ${b.currentSongName}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: AuraColors.textSecondary, fontSize: 11)),
+                  ],
+                ),
+              ),
+              if (!b.isRunning && b.zipPath != null)
+                IconButton(
+                  icon: const Icon(Icons.share_rounded, color: AuraColors.accentOrange),
+                  onPressed: () => widget.downloader.shareFile(b.zipPath!, b.zipFileName ?? 'AURA.zip'),
+                ),
+              IconButton(
+                icon: const Icon(Icons.close_rounded, color: AuraColors.textSecondary),
+                onPressed: b.isRunning ? widget.downloader.cancelBatch : widget.downloader.clearBanner,
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          LinearProgressIndicator(
+            value: pct.clamp(0.0, 1.0),
+            color: AuraColors.accentOrange,
+            backgroundColor: Colors.white12,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMiniPlayer(Song song) {
+    final posMs = widget.player.position.inMilliseconds.toDouble();
+    final durMs = widget.player.duration.inMilliseconds.toDouble().clamp(1.0, double.infinity);
+    final pct = (posMs / durMs).clamp(0.0, 1.0);
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: AuraColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AuraColors.glassBorder),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: _openFullPlayer,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: song.artworkUrl.isNotEmpty
+                        ? Image.network(song.artworkUrl, width: 44, height: 44, fit: BoxFit.cover)
+                        : Container(width: 44, height: 44, color: AuraColors.surfaceCard),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(song.trackName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14)),
+                        Text(song.artistName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: AuraColors.textSecondary, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => _toggleFav(song),
+                    icon: Icon(
+                      _isFav(song) ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                      color: _isFav(song) ? AuraColors.accentOrange : Colors.white,
+                    ),
+                  ),
+                  CircleAvatar(
+                    radius: 19,
+                    backgroundColor: AuraColors.accentOrange,
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      onPressed: widget.player.togglePlayPause,
+                      icon: Icon(
+                        widget.player.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                        color: Colors.black,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            LinearProgressIndicator(
+              value: pct,
+              minHeight: 2.5,
+              color: AuraColors.accentOrange,
+              backgroundColor: Colors.white12,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

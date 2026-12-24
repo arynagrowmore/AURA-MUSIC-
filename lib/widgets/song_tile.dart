@@ -1,0 +1,173 @@
+import 'package:flutter/material.dart';
+import '../models/song.dart';
+import '../services/downloader_service.dart';
+import '../theme/aura_theme.dart';
+
+class SongTile extends StatelessWidget {
+  final Song song;
+  final bool isFavorite;
+  final bool isPlayingNow;
+  final TrackDownloadStatus downloadStatus;
+  final VoidCallback onTap;
+  final VoidCallback onFavoriteTap;
+  final VoidCallback? onDownloadTap;
+  final VoidCallback? onAddToPlaylistTap;
+  final VoidCallback? onRemoveTap;
+  final VoidCallback? onShareTap;
+
+  const SongTile({
+    super.key,
+    required this.song,
+    required this.isFavorite,
+    required this.onTap,
+    required this.onFavoriteTap,
+    this.isPlayingNow = false,
+    this.downloadStatus = TrackDownloadStatus.idle,
+    this.onDownloadTap,
+    this.onAddToPlaylistTap,
+    this.onRemoveTap,
+    this.onShareTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 5),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: LinearGradient(
+          colors: isPlayingNow
+              ? [
+                  AuraColors.accentOrange.withValues(alpha: 0.22),
+                  AuraColors.accentAmber.withValues(alpha: 0.06),
+                  AuraColors.surfaceCard,
+                ]
+              : [
+                  AuraColors.surfaceElevated.withValues(alpha: 0.72),
+                  AuraColors.surfaceCard.withValues(alpha: 0.92),
+                ],
+        ),
+        border: Border.all(
+          color: isPlayingNow ? AuraColors.accentOrange : AuraColors.glassBorder,
+          width: isPlayingNow ? 1.3 : 1,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          child: Row(
+            children: [
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: song.artworkUrl.isNotEmpty
+                        ? Image.network(
+                            song.artworkUrl.replaceAll('500x500', '150x150'),
+                            width: 54,
+                            height: 54,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => _placeholderArt(),
+                          )
+                        : _placeholderArt(),
+                  ),
+                  if (isPlayingNow)
+                    Container(
+                      width: 54,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        color: Colors.black.withValues(alpha: 0.45),
+                      ),
+                      child: const Icon(Icons.graphic_eq_rounded, color: AuraColors.accentOrange),
+                    ),
+                ],
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      song.trackName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: isPlayingNow ? AuraColors.accentOrange : Colors.white,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      song.artistName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: AuraColors.textSecondary, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              if (onDownloadTap != null)
+                IconButton(
+                  iconSize: 20,
+                  onPressed: onDownloadTap,
+                  icon: switch (downloadStatus) {
+                    TrackDownloadStatus.downloading => const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2.2, color: AuraColors.accentOrange),
+                      ),
+                    TrackDownloadStatus.downloaded =>
+                      const Icon(Icons.check_circle_rounded, color: AuraColors.accentOrange),
+                    TrackDownloadStatus.failed =>
+                      const Icon(Icons.error_outline_rounded, color: Color(0xFFFF6B6B)),
+                    TrackDownloadStatus.idle =>
+                      Icon(Icons.download_rounded, color: Colors.white.withValues(alpha: 0.85)),
+                  },
+                ),
+              if (onAddToPlaylistTap != null)
+                IconButton(
+                  iconSize: 22,
+                  onPressed: onAddToPlaylistTap,
+                  icon: Icon(Icons.playlist_add_rounded, color: Colors.white.withValues(alpha: 0.85)),
+                ),
+              if (onShareTap != null)
+                IconButton(
+                  iconSize: 19,
+                  onPressed: onShareTap,
+                  icon: const Icon(Icons.share_rounded, color: AuraColors.accentOrange),
+                ),
+              if (onRemoveTap != null)
+                IconButton(
+                  iconSize: 20,
+                  onPressed: onRemoveTap,
+                  icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFFF7A7A)),
+                ),
+              IconButton(
+                iconSize: 20,
+                onPressed: onFavoriteTap,
+                icon: Icon(
+                  isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  color: isFavorite ? AuraColors.accentOrange : Colors.white.withValues(alpha: 0.8),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _placeholderArt() {
+    return Container(
+      width: 54,
+      height: 54,
+      color: AuraColors.surfaceElevated,
+      child: const Icon(Icons.music_note_rounded, color: AuraColors.accentOrange),
+    );
+  }
+}
