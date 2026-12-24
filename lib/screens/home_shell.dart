@@ -1299,8 +1299,8 @@ class _HomeShellState extends State<HomeShell> {
           ),
           child: ListTile(
             leading: const Icon(Icons.person_rounded, color: AuraColors.accentOrange),
-            title: Text('Developer', style: TextStyle(color: textCol)),
-            subtitle: Text('Aryan Patel', style: TextStyle(color: subCol)),
+            title: Text('Made by Aryan Patel', style: TextStyle(color: textCol, fontWeight: FontWeight.bold)),
+            subtitle: Text('AURA Music • Developer', style: TextStyle(color: subCol)),
           ),
         ),
         Card(
