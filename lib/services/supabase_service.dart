@@ -33,6 +33,7 @@ class SupabaseService extends ChangeNotifier {
   bool isGuest = false;
   bool isSyncing = false;
   String? lastSyncError;
+  String? lastSyncStatus;
 
   bool get isLoggedIn => accessToken != null && userId != null;
   bool get hasEnteredApp => isLoggedIn || isGuest;
@@ -223,9 +224,16 @@ class SupabaseService extends ChangeNotifier {
         ).timeout(const Duration(seconds: 12));
       }
 
-      if (res.statusCode != 200) return null;
+      if (res.statusCode != 200) {
+        lastSyncError = 'Fetch HTTP ${res.statusCode}: ${res.body}';
+        return null;
+      }
+      lastSyncError = null;
       final rows = jsonDecode(res.body) as List<dynamic>;
-      if (rows.isEmpty) return null;
+      if (rows.isEmpty) {
+        lastSyncStatus = 'Cloud empty (ready to upload)';
+        return null;
+      }
       final row = rows.first as Map<String, dynamic>;
       final playlists = (row['playlists'] as List<dynamic>? ?? [])
           .map((e) => Playlist.fromJson(Map<String, dynamic>.from(e)))
@@ -234,8 +242,10 @@ class SupabaseService extends ChangeNotifier {
           .map((e) => Song.fromJson(Map<String, dynamic>.from(e)))
           .toList();
       final uname = row['username']?.toString() ?? 'Aryan Patel';
+      lastSyncStatus = 'Synced (${playlists.length} playlists)';
       return CloudLibrary(username: uname, playlists: playlists, favorites: favorites);
-    } catch (_) {
+    } catch (e) {
+      lastSyncError = 'Fetch error: $e';
       return null;
     } finally {
       isSyncing = false;
@@ -287,9 +297,10 @@ class SupabaseService extends ChangeNotifier {
       }
       if (res.statusCode >= 200 && res.statusCode < 300) {
         lastSyncError = null;
+        lastSyncStatus = 'Saved ${playlists.length} playlists to Cloud';
         return true;
       }
-      lastSyncError = 'HTTP ${res.statusCode}: ${res.body}';
+      lastSyncError = 'Save HTTP ${res.statusCode}: ${res.body}';
       return false;
     } catch (e) {
       lastSyncError = e.toString();
