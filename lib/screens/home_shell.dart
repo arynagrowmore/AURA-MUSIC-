@@ -1,5 +1,8 @@
+import 'dart:convert';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import '../models/song.dart';
 import '../services/downloader_service.dart';
 import '../services/music_api.dart';
@@ -272,6 +275,120 @@ class _HomeShellState extends State<HomeShell> {
     if (res.zipFileName != null) {
       _showMsg('ZIP Ready: ${res.zipFileName}');
     }
+  }
+
+  Future<void> _exportPlaylists(List<Playlist> list, {String label = 'Playlists'}) async {
+    if (list.isEmpty) {
+      _showMsg('No playlists to export');
+      return;
+    }
+    final jsonStr = jsonEncode(list.map((p) => p.toJson()).toList());
+    final code = 'AURA_PLAYLISTS_V1:${base64Encode(utf8.encode(jsonStr))}';
+    await Clipboard.setData(ClipboardData(text: code));
+    _showMsg('Copied $label code! Sharing...');
+    await Share.share(code, subject: 'AURA $label');
+  }
+
+  Future<void> _showImportPlaylistDialog() async {
+    final ctrl = TextEditingController();
+    String? err;
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) {
+          final textCol = AuraColors.text(ctx);
+          final cardCol = AuraColors.card(ctx);
+          return AlertDialog(
+            backgroundColor: cardCol,
+            title: Text('Import Playlist', style: TextStyle(color: textCol, fontWeight: FontWeight.bold)),
+            content: SizedBox(
+              width: 360,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final data = await Clipboard.getData(Clipboard.kTextPlain);
+                      if (data?.text != null) {
+                        ctrl.text = data!.text!;
+                        setDlgState(() => err = null);
+                      }
+                    },
+                    icon: const Icon(Icons.content_paste_rounded, size: 18),
+                    label: const Text('Paste from Clipboard'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: ctrl,
+                    maxLines: 4,
+                    style: TextStyle(color: textCol, fontSize: 12),
+                    decoration: InputDecoration(
+                      hintText: 'Paste AURA_PLAYLISTS_V1:... code here',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                  if (err != null) ...[
+                    const SizedBox(height: 8),
+                    Text(err!, style: const TextStyle(color: Color(0xFFFF6B6B), fontSize: 12)),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              FilledButton(
+                onPressed: () async {
+                  final raw = ctrl.text.trim();
+                  if (raw.isEmpty) {
+                    setDlgState(() => err = 'Please paste a playlist code first');
+                    return;
+                  }
+                  try {
+                    String jsonPayload = raw;
+                    if (raw.startsWith('AURA_PLAYLISTS_V1:')) {
+                      final b64 = raw.substring('AURA_PLAYLISTS_V1:'.length).trim();
+                      jsonPayload = utf8.decode(base64Decode(b64));
+                    }
+                    final decoded = jsonDecode(jsonPayload);
+                    final imported = <Playlist>[];
+                    if (decoded is List) {
+                      for (final item in decoded) {
+                        if (item is Map) {
+                          imported.add(Playlist.fromJson(Map<String, dynamic>.from(item)));
+                        }
+                      }
+                    } else if (decoded is Map) {
+                      imported.add(Playlist.fromJson(Map<String, dynamic>.from(decoded)));
+                    }
+                    if (imported.isEmpty) {
+                      setDlgState(() => err = 'No valid playlists found in code');
+                      return;
+                    }
+                    final existingIds = _playlists.map((p) => p.id).toSet();
+                    int addedCount = 0;
+                    for (final pl in imported) {
+                      if (!existingIds.contains(pl.id)) {
+                        _playlists = [pl, ..._playlists];
+                        existingIds.add(pl.id);
+                        addedCount++;
+                      }
+                    }
+                    await widget.storage.savePlaylists(_playlists);
+                    _syncToCloud(showError: false);
+                    if (mounted) setState(() {});
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    _showMsg('Imported $addedCount playlist(s)!');
+                  } catch (_) {
+                    setDlgState(() => err = 'Invalid playlist code. Copy full code & try again.');
+                  }
+                },
+                child: const Text('Import'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   void _openFullPlayer() {
@@ -975,7 +1092,12 @@ class _HomeShellState extends State<HomeShell> {
               ),
               Expanded(
                 child: Text(selected.name,
-                    style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                    style: TextStyle(color: AuraColors.text(context), fontSize: 22, fontWeight: FontWeight.bold)),
+              ),
+              IconButton(
+                tooltip: 'Export Playlist',
+                onPressed: () => _exportPlaylists([selected], label: selected.name),
+                icon: const Icon(Icons.ios_share_rounded, color: AuraColors.accentOrange),
               ),
               IconButton(
                 onPressed: () async {
@@ -1102,18 +1224,33 @@ class _HomeShellState extends State<HomeShell> {
             children: [
               const Text('Playlists',
                   style: TextStyle(color: AuraColors.accentOrange, fontSize: 28, fontWeight: FontWeight.bold)),
-              if (widget.supabase.isLoggedIn)
-                IconButton(
-                  tooltip: 'Sync Playlists',
-                  onPressed: () => _syncFromCloud(showFeedback: true),
-                  icon: widget.supabase.isSyncing
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: AuraColors.accentOrange),
-                        )
-                      : const Icon(Icons.sync_rounded, color: AuraColors.accentOrange),
-                ),
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Import Playlist',
+                    onPressed: _showImportPlaylistDialog,
+                    icon: const Icon(Icons.file_download_rounded, color: AuraColors.accentOrange),
+                  ),
+                  if (_playlists.isNotEmpty)
+                    IconButton(
+                      tooltip: 'Export All Playlists',
+                      onPressed: () => _exportPlaylists(_playlists, label: 'All Playlists'),
+                      icon: const Icon(Icons.ios_share_rounded, color: AuraColors.accentOrange),
+                    ),
+                  if (widget.supabase.isLoggedIn)
+                    IconButton(
+                      tooltip: 'Sync Playlists',
+                      onPressed: () => _syncFromCloud(showFeedback: true),
+                      icon: widget.supabase.isSyncing
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: AuraColors.accentOrange),
+                            )
+                          : const Icon(Icons.sync_rounded, color: AuraColors.accentOrange),
+                    ),
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 10),
