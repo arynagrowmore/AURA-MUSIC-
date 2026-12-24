@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../models/song.dart';
 import '../services/downloader_service.dart';
@@ -326,166 +327,195 @@ class _HomeShellState extends State<HomeShell> {
 
   Widget _buildHomeTab() {
     final hero = _homeSongs.firstOrNull;
-    return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      children: [
-        Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.asset('assets/aura_logo.png', width: 44, height: 44, fit: BoxFit.cover),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('AURA',
-                      style: TextStyle(
-                        color: AuraColors.accentOrange,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 2,
-                      )),
-                  Text('Hey $_username • Pure sound, your vibe',
-                      style: const TextStyle(color: AuraColors.textSecondary, fontSize: 12)),
-                ],
-              ),
-            ),
-            InkWell(
-              onTap: () => setState(() => _tabIndex = 4),
-              borderRadius: BorderRadius.circular(22),
-              child: CircleAvatar(
-                radius: 20,
-                backgroundColor: AuraColors.glassWhite,
-                child: Text(_username.isNotEmpty ? _username[0].toUpperCase() : 'A',
-                    style: const TextStyle(color: AuraColors.accentOrange, fontWeight: FontWeight.bold)),
-              ),
-            ),
-          ],
-        ),
-        if (hero != null) ...[
-          const SizedBox(height: 18),
-          Container(
-            height: 176,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: AuraColors.accentOrange.withValues(alpha: 0.7)),
-              image: hero.artworkUrl.isNotEmpty
-                  ? DecorationImage(image: NetworkImage(hero.artworkUrl), fit: BoxFit.cover)
-                  : null,
-            ),
-            child: Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(22),
-                gradient: const LinearGradient(
-                  colors: [Color(0xEE08090D), Color(0xCC0C0D14), Color(0x4408090D)],
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AuraColors.accentOrange.withValues(alpha: 0.22),
+    return CustomScrollView(
+      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AuraColors.accentOrange),
+                      child: Image.asset('assets/aura_logo.png', width: 44, height: 44, fit: BoxFit.cover),
                     ),
-                    child: const Text('TRENDING #1',
-                        style: TextStyle(color: AuraColors.accentAmber, fontSize: 10, fontWeight: FontWeight.bold)),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(hero.trackName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-                      Text(hero.artistName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: AuraColors.textSecondary, fontSize: 13)),
-                    ],
-                  ),
-                  FilledButton.icon(
-                    onPressed: () => _playSong(hero, _homeSongs),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AuraColors.accentOrange,
-                      foregroundColor: Colors.black,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('AURA',
+                              style: TextStyle(
+                                color: AuraColors.accentOrange,
+                                fontSize: 28,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 2,
+                              )),
+                          Text('Hey $_username • Pure sound, your vibe',
+                              style: const TextStyle(color: AuraColors.textSecondary, fontSize: 12)),
+                        ],
+                      ),
                     ),
-                    icon: const Icon(Icons.play_arrow_rounded),
-                    label: const Text('Play Now', style: TextStyle(fontWeight: FontWeight.bold)),
+                    InkWell(
+                      onTap: () => setState(() => _tabIndex = 4),
+                      borderRadius: BorderRadius.circular(22),
+                      child: CircleAvatar(
+                        radius: 20,
+                        backgroundColor: AuraColors.glassWhite,
+                        child: Text(_username.isNotEmpty ? _username[0].toUpperCase() : 'A',
+                            style: const TextStyle(color: AuraColors.accentOrange, fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                  ],
+                ),
+                if (hero != null) ...[
+                  const SizedBox(height: 18),
+                  Container(
+                    height: 176,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: AuraColors.accentOrange.withValues(alpha: 0.7)),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(21),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (hero.artworkUrl.isNotEmpty)
+                            CachedNetworkImage(imageUrl: hero.artworkUrl, fit: BoxFit.cover),
+                          Container(
+                            padding: const EdgeInsets.all(18),
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [Color(0xEE08090D), Color(0xCC0C0D14), Color(0x4408090D)],
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: AuraColors.accentOrange.withValues(alpha: 0.22),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: AuraColors.accentOrange),
+                                  ),
+                                  child: const Text('TRENDING #1',
+                                      style: TextStyle(
+                                          color: AuraColors.accentAmber, fontSize: 10, fontWeight: FontWeight.bold)),
+                                ),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(hero.trackName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                            color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                                    Text(hero.artistName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: AuraColors.textSecondary, fontSize: 13)),
+                                  ],
+                                ),
+                                FilledButton.icon(
+                                  onPressed: () => _playSong(hero, _homeSongs),
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: AuraColors.accentOrange,
+                                    foregroundColor: Colors.black,
+                                  ),
+                                  icon: const Icon(Icons.play_arrow_rounded),
+                                  label: const Text('Play Now', style: TextStyle(fontWeight: FontWeight.bold)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
-              ),
-            ),
-          ),
-        ],
-        const SizedBox(height: 20),
-        const Text('Popular Artists', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 40,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: _artists.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (_, i) {
-              final artist = _artists[i];
-              final active = _activeArtist == artist;
-              return ChoiceChip(
-                label: Text(artist),
-                selected: active,
-                selectedColor: AuraColors.accentOrange,
-                backgroundColor: AuraColors.glassWhite,
-                labelStyle: TextStyle(
-                  color: active ? Colors.black : Colors.white,
-                  fontWeight: active ? FontWeight.bold : FontWeight.normal,
+                const SizedBox(height: 20),
+                const Text('Popular Artists',
+                    style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 40,
+                  child: ListView.separated(
+                    physics: const BouncingScrollPhysics(),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _artists.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (_, i) {
+                      final artist = _artists[i];
+                      final active = _activeArtist == artist;
+                      return ChoiceChip(
+                        label: Text(artist),
+                        selected: active,
+                        selectedColor: AuraColors.accentOrange,
+                        backgroundColor: AuraColors.glassWhite,
+                        labelStyle: TextStyle(
+                          color: active ? Colors.black : Colors.white,
+                          fontWeight: active ? FontWeight.bold : FontWeight.normal,
+                        ),
+                        onSelected: (_) {
+                          setState(() => _activeArtist = artist);
+                          _fetchHome(artist == 'All' ? 'Bollywood Latest Hits' : artist);
+                        },
+                      );
+                    },
+                  ),
                 ),
-                onSelected: (_) {
-                  setState(() => _activeArtist = artist);
-                  _fetchHome(artist == 'All' ? 'Bollywood Latest Hits' : artist);
-                },
-              );
-            },
+                const SizedBox(height: 18),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      _activeArtist == 'All' ? 'Top Tracks: Mix' : 'Top Tracks: $_activeArtist',
+                      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
+                    if (_homeSongs.isNotEmpty)
+                      OutlinedButton.icon(
+                        onPressed: () => widget.downloader.downloadAllAsZip(_homeSongs, _activeArtist),
+                        icon: const Icon(Icons.folder_zip_rounded, size: 16),
+                        label: const Text('Download ZIP'),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 18),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              _activeArtist == 'All' ? 'Top Tracks: Mix' : 'Top Tracks: $_activeArtist',
-              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            if (_homeSongs.isNotEmpty)
-              OutlinedButton.icon(
-                onPressed: () => widget.downloader.downloadAllAsZip(_homeSongs, _activeArtist),
-                icon: const Icon(Icons.folder_zip_rounded, size: 16),
-                label: const Text('Download ZIP'),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
         if (_loading)
-          const Padding(
-            padding: EdgeInsets.all(32),
-            child: Center(child: CircularProgressIndicator(color: AuraColors.accentOrange)),
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator(color: AuraColors.accentOrange)),
+            ),
           )
         else
-          ..._homeSongs.map(
-            (song) => SongTile(
-              song: song,
-              isFavorite: _isFav(song),
-              isPlayingNow: widget.player.currentSong?.trackId == song.trackId,
-              downloadStatus: widget.downloader.statusMap[song.trackId] ?? TrackDownloadStatus.idle,
-              onTap: () => _playSong(song, _homeSongs),
-              onFavoriteTap: () => _toggleFav(song),
-              onDownloadTap: () => widget.downloader.downloadSingle(song),
-              onAddToPlaylistTap: () => _showAddToPlaylistDialog(song),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            sliver: SliverList.builder(
+              itemCount: _homeSongs.length,
+              itemBuilder: (_, i) {
+                final song = _homeSongs[i];
+                return SongTile(
+                  song: song,
+                  isFavorite: _isFav(song),
+                  isPlayingNow: widget.player.currentSong?.trackId == song.trackId,
+                  downloadStatus: widget.downloader.statusMap[song.trackId] ?? TrackDownloadStatus.idle,
+                  onTap: () => _playSong(song, _homeSongs),
+                  onFavoriteTap: () => _toggleFav(song),
+                  onDownloadTap: () => widget.downloader.downloadSingle(song),
+                  onAddToPlaylistTap: () => _showAddToPlaylistDialog(song),
+                );
+              },
             ),
           ),
       ],
@@ -906,9 +936,6 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Widget _buildMiniPlayer(Song song) {
-    final posMs = widget.player.position.inMilliseconds.toDouble();
-    final durMs = widget.player.duration.inMilliseconds.toDouble().clamp(1.0, double.infinity);
-    final pct = (posMs / durMs).clamp(0.0, 1.0);
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -928,7 +955,12 @@ class _HomeShellState extends State<HomeShell> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
                     child: song.artworkUrl.isNotEmpty
-                        ? Image.network(song.artworkUrl, width: 44, height: 44, fit: BoxFit.cover)
+                        ? CachedNetworkImage(
+                            imageUrl: song.artworkUrl.replaceAll('500x500', '150x150'),
+                            width: 44,
+                            height: 44,
+                            fit: BoxFit.cover,
+                          )
                         : Container(width: 44, height: 44, color: AuraColors.surfaceCard),
                   ),
                   const SizedBox(width: 10),
@@ -969,11 +1001,18 @@ class _HomeShellState extends State<HomeShell> {
                 ],
               ),
             ),
-            LinearProgressIndicator(
-              value: pct,
-              minHeight: 2.5,
-              color: AuraColors.accentOrange,
-              backgroundColor: Colors.white12,
+            ValueListenableBuilder<Duration>(
+              valueListenable: widget.player.positionNotifier,
+              builder: (_, pos, __) {
+                final durMs = widget.player.duration.inMilliseconds.toDouble().clamp(1.0, double.infinity);
+                final pct = (pos.inMilliseconds / durMs).clamp(0.0, 1.0);
+                return LinearProgressIndicator(
+                  value: pct,
+                  minHeight: 2.5,
+                  color: AuraColors.accentOrange,
+                  backgroundColor: Colors.white12,
+                );
+              },
             ),
           ],
         ),

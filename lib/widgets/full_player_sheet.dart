@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/song.dart';
@@ -64,9 +65,6 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
         final song = widget.player.currentSong;
         if (song == null) return const SizedBox.shrink();
 
-        final posMs = widget.player.position.inMilliseconds.toDouble();
-        final durMs = widget.player.duration.inMilliseconds.toDouble().clamp(1.0, double.infinity);
-        final sliderVal = (posMs / durMs).clamp(0.0, 1.0);
         final dlStatus = widget.downloader.statusMap[song.trackId] ?? TrackDownloadStatus.idle;
         final fav = widget.isFavorite(song);
 
@@ -220,7 +218,11 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                                         child: ClipRRect(
                                           borderRadius: BorderRadius.circular(24),
                                           child: song.artworkUrl.isNotEmpty
-                                              ? Image.network(song.artworkUrl, fit: BoxFit.cover)
+                                              ? CachedNetworkImage(
+                                                  imageUrl: song.artworkUrl,
+                                                  fit: BoxFit.cover,
+                                                  fadeInDuration: const Duration(milliseconds: 150),
+                                                )
                                               : Container(
                                                   color: AuraColors.surfaceElevated,
                                                   child: const Icon(
@@ -300,27 +302,39 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                         ],
                       ),
                       const SizedBox(height: 8),
-                      SliderTheme(
-                        data: SliderTheme.of(context).copyWith(
-                          activeTrackColor: AuraColors.accentOrange,
-                          inactiveTrackColor: Colors.white24,
-                          thumbColor: Colors.white,
-                        ),
-                        child: Slider(
-                          value: sliderVal,
-                          onChanged: (v) {
-                            widget.player.seekTo(Duration(milliseconds: (v * durMs).round()));
-                          },
-                        ),
-                      ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(_fmt(widget.player.position),
-                              style: const TextStyle(color: AuraColors.textSecondary, fontSize: 12)),
-                          Text(_fmt(widget.player.duration),
-                              style: const TextStyle(color: AuraColors.textSecondary, fontSize: 12)),
-                        ],
+                      ValueListenableBuilder<Duration>(
+                        valueListenable: widget.player.positionNotifier,
+                        builder: (context, pos, _) {
+                          final dur = widget.player.duration;
+                          final durMs = dur.inMilliseconds.toDouble().clamp(1.0, double.infinity);
+                          final sliderVal = (pos.inMilliseconds / durMs).clamp(0.0, 1.0);
+                          return Column(
+                            children: [
+                              SliderTheme(
+                                data: SliderTheme.of(context).copyWith(
+                                  activeTrackColor: AuraColors.accentOrange,
+                                  inactiveTrackColor: Colors.white24,
+                                  thumbColor: Colors.white,
+                                ),
+                                child: Slider(
+                                  value: sliderVal,
+                                  onChanged: (v) {
+                                    widget.player.seekTo(Duration(milliseconds: (v * durMs).round()));
+                                  },
+                                ),
+                              ),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(_fmt(pos),
+                                      style: const TextStyle(color: AuraColors.textSecondary, fontSize: 12)),
+                                  Text(_fmt(dur),
+                                      style: const TextStyle(color: AuraColors.textSecondary, fontSize: 12)),
+                                ],
+                              ),
+                            ],
+                          );
+                        },
                       ),
                       const SizedBox(height: 10),
                       Row(

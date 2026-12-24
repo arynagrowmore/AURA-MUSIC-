@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../models/song.dart';
 import '../services/downloader_service.dart';
@@ -65,12 +66,14 @@ class SongTile extends StatelessWidget {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(10),
                     child: song.artworkUrl.isNotEmpty
-                        ? Image.network(
-                            song.artworkUrl.replaceAll('500x500', '150x150'),
+                        ? CachedNetworkImage(
+                            imageUrl: song.artworkUrl.replaceAll('500x500', '150x150'),
                             width: 54,
                             height: 54,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => _placeholderArt(),
+                            fadeInDuration: const Duration(milliseconds: 120),
+                            placeholder: (_, __) => _placeholderArt(),
+                            errorWidget: (_, __, ___) => _placeholderArt(),
                           )
                         : _placeholderArt(),
                   ),

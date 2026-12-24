@@ -19,25 +19,55 @@ class PlayerService extends ChangeNotifier {
   bool isShuffle = false;
   AuraRepeatMode repeatMode = AuraRepeatMode.off;
 
-  Duration position = Duration.zero;
-  Duration duration = Duration.zero;
+  // Separate ValueNotifiers so position ticks don't rebuild the whole song list!
+  final ValueNotifier<Duration> positionNotifier = ValueNotifier(Duration.zero);
+  final ValueNotifier<Duration> durationNotifier = ValueNotifier(Duration.zero);
+
+  Duration get position => positionNotifier.value;
+  Duration get duration => durationNotifier.value;
+
   int sleepRemainingSec = 0;
   Timer? _sleepTimer;
 
   PlayerService(this._downloader) {
+    _configureAudioSession();
     _audio.onPlayerStateChanged.listen((state) {
-      isPlaying = state == PlayerState.playing;
-      notifyListeners();
+      final playing = state == PlayerState.playing;
+      if (isPlaying != playing) {
+        isPlaying = playing;
+        notifyListeners();
+      }
     });
     _audio.onPositionChanged.listen((pos) {
-      position = pos;
-      notifyListeners();
+      positionNotifier.value = pos;
     });
     _audio.onDurationChanged.listen((dur) {
-      duration = dur;
-      notifyListeners();
+      durationNotifier.value = dur;
     });
     _audio.onPlayerComplete.listen((_) => _handleTrackComplete());
+  }
+
+  Future<void> _configureAudioSession() async {
+    try {
+      await AudioPlayer.global.setAudioContext(
+        AudioContext(
+          iOS: AudioContextIOS(
+            category: AVAudioSessionCategory.playback,
+            options: const {
+              AVAudioSessionOptions.allowBluetooth,
+              AVAudioSessionOptions.allowAirPlay,
+            },
+          ),
+          android: const AudioContextAndroid(
+            isSpeakerphoneOn: false,
+            stayAwake: true,
+            contentType: AndroidContentType.music,
+            usageType: AndroidUsageType.media,
+            audioFocus: AndroidAudioFocus.gain,
+          ),
+        ),
+      );
+    } catch (_) {}
   }
 
   Future<void> play(Song song, {List<Song> playlist = const []}) async {
@@ -53,7 +83,7 @@ class PlayerService extends ChangeNotifier {
     }
 
     currentSong = resolvedSong;
-    position = Duration.zero;
+    positionNotifier.value = Duration.zero;
     notifyListeners();
 
     final src = resolvedSong.streamUrl;
@@ -156,6 +186,8 @@ class PlayerService extends ChangeNotifier {
   @override
   void dispose() {
     _sleepTimer?.cancel();
+    positionNotifier.dispose();
+    durationNotifier.dispose();
     _audio.dispose();
     super.dispose();
   }
