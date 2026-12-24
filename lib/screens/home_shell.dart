@@ -94,33 +94,62 @@ class _HomeShellState extends State<HomeShell> {
     if (!widget.supabase.isLoggedIn) return;
     final cloud = await widget.supabase.fetchCloudLibrary();
     if (cloud != null) {
-      if (cloud.playlists.isNotEmpty || cloud.favorites.isNotEmpty) {
-        _playlists = cloud.playlists;
-        _favorites = cloud.favorites;
-        if (cloud.username.isNotEmpty) _username = cloud.username;
-        await widget.storage.savePlaylists(_playlists);
-        await widget.storage.saveFavorites(_favorites);
-        await widget.storage.saveUsername(_username);
-        if (mounted) setState(() {});
-      } else if (_playlists.isNotEmpty || _favorites.isNotEmpty) {
+      // Smart merge: combine cloud + local playlists without losing either device's changes
+      final mergedMap = <String, Playlist>{};
+      for (final p in cloud.playlists) {
+        mergedMap[p.id] = p;
+      }
+      for (final localP in _playlists) {
+        final existing = mergedMap[localP.id];
+        if (existing == null) {
+          mergedMap[localP.id] = localP;
+        } else if (localP.songs.length > existing.songs.length) {
+          mergedMap[localP.id] = localP;
+        }
+      }
+      final mergedPlaylists = mergedMap.values.toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+      final favMap = <String, Song>{};
+      for (final s in cloud.favorites) {
+        favMap[s.trackId] = s;
+      }
+      for (final s in _favorites) {
+        favMap.putIfAbsent(s.trackId, () => s);
+      }
+      final mergedFavs = favMap.values.toList();
+
+      final localHadExtra = mergedPlaylists.length != cloud.playlists.length || mergedFavs.length != cloud.favorites.length;
+      _playlists = mergedPlaylists;
+      _favorites = mergedFavs;
+      if (cloud.username.isNotEmpty) _username = cloud.username;
+      await widget.storage.savePlaylists(_playlists);
+      await widget.storage.saveFavorites(_favorites);
+      await widget.storage.saveUsername(_username);
+      if (mounted) setState(() {});
+
+      if (localHadExtra) {
         await _syncToCloud();
       }
-      if (showFeedback) _showMsg('Cloud library synced!');
+      if (showFeedback) _showMsg('Synced ${mergedPlaylists.length} playlists!');
     } else if (_playlists.isNotEmpty || _favorites.isNotEmpty) {
-      await _syncToCloud();
-      if (showFeedback) _showMsg('Uploaded local library to cloud!');
+      await _syncToCloud(showError: showFeedback);
+      if (showFeedback) _showMsg('Uploaded local playlists to cloud!');
     } else if (showFeedback) {
-      _showMsg('Connected to Supabase Cloud!');
+      _showMsg('Connected to Cloud Sync!');
     }
   }
 
-  Future<void> _syncToCloud() async {
+  Future<void> _syncToCloud({bool showError = true}) async {
     if (!widget.supabase.isLoggedIn) return;
-    await widget.supabase.pushCloudLibrary(
+    final ok = await widget.supabase.pushCloudLibrary(
       username: _username,
       playlists: _playlists,
       favorites: _favorites,
     );
+    if (!ok && showError && widget.supabase.lastSyncError != null) {
+      _showMsg('Sync error: ${widget.supabase.lastSyncError}');
+    }
   }
 
   Future<void> _fetchHome(String query) async {
@@ -397,7 +426,10 @@ class _HomeShellState extends State<HomeShell> {
                   NavigationRail(
                     backgroundColor: AuraColors.card(context),
                     selectedIndex: _tabIndex,
-                    onDestinationSelected: (i) => setState(() => _tabIndex = i),
+                    onDestinationSelected: (i) {
+                      setState(() => _tabIndex = i);
+                      if (i == 2 || i == 3) _syncFromCloud();
+                    },
                     labelType: NavigationRailLabelType.all,
                     indicatorColor: AuraColors.accentOrange.withValues(alpha: 0.2),
                     selectedIconTheme: const IconThemeData(color: AuraColors.accentOrange),
@@ -436,7 +468,10 @@ class _HomeShellState extends State<HomeShell> {
               : NavigationBar(
                   backgroundColor: AuraColors.card(context),
                   selectedIndex: _tabIndex,
-                  onDestinationSelected: (i) => setState(() => _tabIndex = i),
+                  onDestinationSelected: (i) {
+                    setState(() => _tabIndex = i);
+                    if (i == 2 || i == 3) _syncFromCloud();
+                  },
                   indicatorColor: AuraColors.accentOrange.withValues(alpha: 0.18),
                   destinations: const [
                     NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Home'),
@@ -1062,8 +1097,25 @@ class _HomeShellState extends State<HomeShell> {
             ),
           ),
         ] else ...[
-          const Text('Playlists',
-              style: TextStyle(color: AuraColors.accentOrange, fontSize: 28, fontWeight: FontWeight.bold)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Playlists',
+                  style: TextStyle(color: AuraColors.accentOrange, fontSize: 28, fontWeight: FontWeight.bold)),
+              if (widget.supabase.isLoggedIn)
+                IconButton(
+                  tooltip: 'Sync Playlists',
+                  onPressed: () => _syncFromCloud(showFeedback: true),
+                  icon: widget.supabase.isSyncing
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AuraColors.accentOrange),
+                        )
+                      : const Icon(Icons.sync_rounded, color: AuraColors.accentOrange),
+                ),
+            ],
+          ),
           const SizedBox(height: 10),
           ..._playlists.map(
             (pl) => Card(

@@ -32,6 +32,7 @@ class SupabaseService extends ChangeNotifier {
   String? userEmail;
   bool isGuest = false;
   bool isSyncing = false;
+  String? lastSyncError;
 
   bool get isLoggedIn => accessToken != null && userId != null;
   bool get hasEnteredApp => isLoggedIn || isGuest;
@@ -284,8 +285,14 @@ class SupabaseService extends ChangeNotifier {
             )
             .timeout(const Duration(seconds: 12));
       }
-      return res.statusCode >= 200 && res.statusCode < 300;
-    } catch (_) {
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        lastSyncError = null;
+        return true;
+      }
+      lastSyncError = 'HTTP ${res.statusCode}: ${res.body}';
+      return false;
+    } catch (e) {
+      lastSyncError = e.toString();
       return false;
     } finally {
       isSyncing = false;
