@@ -19,9 +19,8 @@ class PlayerService extends ChangeNotifier {
   Song? currentSong;
   bool isPlaying = false;
   bool isShuffle = false;
-  AuraRepeatMode repeatMode = AuraRepeatMode.off;
+  AuraRepeatMode repeatMode = AuraRepeatMode.all; // Auto-loop queue by default so music never stops
 
-  // Separate ValueNotifiers so position ticks don't rebuild the whole song list!
   final ValueNotifier<Duration> positionNotifier = ValueNotifier(Duration.zero);
   final ValueNotifier<Duration> durationNotifier = ValueNotifier(Duration.zero);
 
@@ -30,9 +29,11 @@ class PlayerService extends ChangeNotifier {
 
   int sleepRemainingSec = 0;
   Timer? _sleepTimer;
+  bool _isTransitioning = false;
 
   PlayerService(this._downloader, {this.audioHandler}) {
     _configureAudioSession();
+    _audio.setReleaseMode(ReleaseMode.stop);
     audioHandler?.onPlayCallback = () async => await _audio.resume();
     audioHandler?.onPauseCallback = () async => await _audio.pause();
     audioHandler?.onNextCallback = () async => await next();
@@ -80,29 +81,42 @@ class PlayerService extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<void> play(Song song, {List<Song> playlist = const []}) async {
+  Future<void> play(Song song, {List<Song> playlist = const [], bool forceRestart = false}) async {
     final resolvedList = playlist.isNotEmpty
         ? playlist.map((s) => _downloader.resolveOfflineSong(s)).toList()
         : [_downloader.resolveOfflineSong(song)];
     final resolvedSong = _downloader.resolveOfflineSong(song);
 
     queue = resolvedList;
-    if (currentSong?.trackId == resolvedSong.trackId && !isPlaying && position > Duration.zero) {
+
+    final isMidTrack = duration > Duration.zero && position < (duration - const Duration(seconds: 2));
+    if (!forceRestart && currentSong?.trackId == resolvedSong.trackId && !isPlaying && position > Duration.zero && isMidTrack) {
       await _audio.resume();
       return;
     }
 
+    _isTransitioning = true;
     currentSong = resolvedSong;
     positionNotifier.value = Duration.zero;
-    audioHandler?.updateNowPlaying(resolvedSong, duration);
-    audioHandler?.updatePlayback(isPlaying: true, position: Duration.zero, duration: duration);
+    durationNotifier.value = Duration.zero;
+    isPlaying = true;
+    audioHandler?.updateNowPlaying(resolvedSong, Duration.zero);
+    audioHandler?.updatePlayback(isPlaying: true, position: Duration.zero, duration: Duration.zero);
     notifyListeners();
 
-    final src = resolvedSong.streamUrl;
-    if (!kIsWeb && !src.startsWith('http') && File(src).existsSync()) {
-      await _audio.play(DeviceFileSource(src));
-    } else {
-      await _audio.play(UrlSource(MusicApi.ensure320KbpsUrl(src)));
+    try {
+      await _audio.stop();
+      final src = resolvedSong.streamUrl;
+      if (!kIsWeb && !src.startsWith('http') && File(src).existsSync()) {
+        await _audio.play(DeviceFileSource(src));
+      } else {
+        await _audio.play(UrlSource(MusicApi.ensure320KbpsUrl(src)));
+      }
+    } catch (_) {
+      isPlaying = false;
+      notifyListeners();
+    } finally {
+      _isTransitioning = false;
     }
   }
 
@@ -129,15 +143,17 @@ class PlayerService extends ChangeNotifier {
   Future<void> next() async {
     if (queue.isEmpty) return;
     if (isShuffle && queue.length > 1) {
-      final idx = Random().nextInt(queue.length);
-      await play(queue[idx], playlist: queue);
+      final currIdx = queue.indexWhere((s) => s.trackId == currentSong?.trackId);
+      int idx = Random().nextInt(queue.length);
+      if (idx == currIdx) idx = (idx + 1) % queue.length;
+      await play(queue[idx], playlist: queue, forceRestart: true);
       return;
     }
     final currIdx = queue.indexWhere((s) => s.trackId == currentSong?.trackId);
     if (currIdx >= 0 && currIdx < queue.length - 1) {
-      await play(queue[currIdx + 1], playlist: queue);
+      await play(queue[currIdx + 1], playlist: queue, forceRestart: true);
     } else {
-      await play(queue.first, playlist: queue);
+      await play(queue.first, playlist: queue, forceRestart: true);
     }
   }
 
@@ -145,21 +161,22 @@ class PlayerService extends ChangeNotifier {
     if (queue.isEmpty) return;
     final currIdx = queue.indexWhere((s) => s.trackId == currentSong?.trackId);
     if (currIdx > 0) {
-      await play(queue[currIdx - 1], playlist: queue);
+      await play(queue[currIdx - 1], playlist: queue, forceRestart: true);
     } else {
-      await play(queue.last, playlist: queue);
+      await play(queue.last, playlist: queue, forceRestart: true);
     }
   }
 
   Future<void> _handleTrackComplete() async {
+    if (_isTransitioning) return;
     if (repeatMode == AuraRepeatMode.one && currentSong != null) {
-      await play(currentSong!, playlist: queue);
+      await play(currentSong!, playlist: queue, forceRestart: true);
     } else if (repeatMode == AuraRepeatMode.all || isShuffle) {
       await next();
     } else {
       final currIdx = queue.indexWhere((s) => s.trackId == currentSong?.trackId);
       if (currIdx >= 0 && currIdx < queue.length - 1) {
-        await play(queue[currIdx + 1], playlist: queue);
+        await play(queue[currIdx + 1], playlist: queue, forceRestart: true);
       } else {
         isPlaying = false;
         notifyListeners();
