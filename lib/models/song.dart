@@ -113,6 +113,22 @@ class DownloadedTrack {
       };
 }
 
+class SearchCollection {
+  final String id;
+  final String title;
+  final String subtitle;
+  final String imageUrl;
+  final bool isPlaylist;
+
+  const SearchCollection({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    required this.imageUrl,
+    required this.isPlaylist,
+  });
+}
+
 class BatchDownloadState {
   final String title;
   final int total;

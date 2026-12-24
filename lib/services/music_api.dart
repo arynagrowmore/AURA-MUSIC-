@@ -91,6 +91,117 @@ class MusicApi {
     return songs;
   }
 
+  static List<Song> _parseSongList(List<dynamic> list) {
+    final songs = <Song>[];
+    for (final item in list) {
+      if (item is! Map<String, dynamic>) continue;
+      final id = item['id']?.toString() ?? '';
+      final stream = decryptMediaUrl(item['encrypted_media_url']?.toString());
+      if (id.isEmpty || stream.isEmpty) continue;
+      final rawImage = (item['image']?.toString() ?? '')
+          .replaceFirst('http://', 'https://')
+          .replaceAll('150x150', '500x500')
+          .replaceAll('50x50', '500x500');
+      songs.add(
+        Song(
+          trackId: id,
+          trackName: _cleanText(item['song']?.toString()).ifEmpty('Unknown Track'),
+          artistName: _cleanText(item['singers']?.toString()).ifEmpty('Unknown Artist'),
+          artworkUrl: rawImage,
+          streamUrl: stream,
+        ),
+      );
+    }
+    return songs;
+  }
+
+  static Future<List<SearchCollection>> searchAlbums(String query, {int limit = 10}) async {
+    try {
+      final uri = Uri.parse(_baseUrl).replace(queryParameters: {
+        'q': query,
+        '__call': 'search.getAlbumResults',
+        '_format': 'json',
+        'n': '$limit',
+        'p': '1',
+        'cc': 'in',
+      });
+      final res = await http.get(uri).timeout(const Duration(seconds: 12));
+      if (res.statusCode != 200) return [];
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      final results = data['results'] as List<dynamic>? ?? [];
+      return results.whereType<Map<String, dynamic>>().map((item) {
+        final id = item['id']?.toString() ?? '';
+        final title = _cleanText(item['title']?.toString()).ifEmpty('Movie / Album');
+        final subtitle = _cleanText(item['music']?.toString()).ifEmpty(item['year']?.toString() ?? 'Album');
+        final img = (item['image']?.toString() ?? '')
+            .replaceFirst('http://', 'https://')
+            .replaceAll('150x150', '500x500');
+        return SearchCollection(id: id, title: title, subtitle: subtitle, imageUrl: img, isPlaylist: false);
+      }).where((c) => c.id.isNotEmpty).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<List<SearchCollection>> searchPublicPlaylists(String query, {int limit = 10}) async {
+    try {
+      final uri = Uri.parse(_baseUrl).replace(queryParameters: {
+        'q': query,
+        '__call': 'search.getPlaylistResults',
+        '_format': 'json',
+        'n': '$limit',
+        'p': '1',
+        'cc': 'in',
+      });
+      final res = await http.get(uri).timeout(const Duration(seconds: 12));
+      if (res.statusCode != 200) return [];
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      final results = data['results'] as List<dynamic>? ?? [];
+      return results.whereType<Map<String, dynamic>>().map((item) {
+        final id = item['listid']?.toString() ?? '';
+        final title = _cleanText(item['listname']?.toString()).ifEmpty('Playlist');
+        final creator = _cleanText(item['firstname']?.toString());
+        final count = item['count']?.toString() ?? '';
+        final subtitle = creator.isNotEmpty
+            ? 'By $creator${count.isNotEmpty ? ' • $count songs' : ''}'
+            : (count.isNotEmpty ? '$count songs' : 'Playlist');
+        final img = (item['image']?.toString() ?? '')
+            .replaceFirst('http://', 'https://')
+            .replaceAll('150x150', '500x500');
+        return SearchCollection(id: id, title: title, subtitle: subtitle, imageUrl: img, isPlaylist: true);
+      }).where((c) => c.id.isNotEmpty).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<List<Song>> getCollectionSongs(SearchCollection col) async {
+    try {
+      final uri = Uri.parse(_baseUrl).replace(
+        queryParameters: col.isPlaylist
+            ? {
+                'listid': col.id,
+                '__call': 'playlist.getDetails',
+                '_format': 'json',
+                'cc': 'in',
+              }
+            : {
+                'albumid': col.id,
+                '__call': 'content.getAlbumDetails',
+                '_format': 'json',
+                'cc': 'in',
+              },
+      );
+      final res = await http.get(uri).timeout(const Duration(seconds: 15));
+      if (res.statusCode != 200) return [];
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      final songs = data['songs'] as List<dynamic>? ?? [];
+      return _parseSongList(songs);
+    } catch (_) {
+      return [];
+    }
+  }
+
   static Future<String> getLyrics(String songId) async {
     try {
       final uri = Uri.parse(_baseUrl).replace(queryParameters: {

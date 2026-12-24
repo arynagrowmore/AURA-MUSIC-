@@ -36,6 +36,11 @@ class _HomeShellState extends State<HomeShell> {
   String _username = 'Aryan Patel';
   List<Song> _homeSongs = [];
   List<Song> _searchSongs = [];
+  List<SearchCollection> _searchAlbums = [];
+  List<SearchCollection> _searchPlaylists = [];
+  SearchCollection? _selectedCollection;
+  List<Song> _collectionSongs = [];
+  bool _loadingCollection = false;
   List<Song> _favorites = [];
   List<Song> _recentSongs = [];
   List<Playlist> _playlists = [];
@@ -130,15 +135,59 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Future<void> _performSearch(String query) async {
-    if (query.trim().isEmpty) return;
-    setState(() => _loading = true);
+    final q = query.trim();
+    if (q.isEmpty) return;
+    setState(() {
+      _loading = true;
+      _selectedCollection = null;
+    });
     try {
-      final res = await MusicApi.searchSongs(query.trim());
-      if (mounted) setState(() => _searchSongs = res);
+      final songsF = MusicApi.searchSongs(q);
+      final albumsF = MusicApi.searchAlbums(q);
+      final playlistsF = MusicApi.searchPublicPlaylists(q);
+      final results = await Future.wait([songsF, albumsF, playlistsF]);
+      if (mounted) {
+        setState(() {
+          _searchSongs = results[0] as List<Song>;
+          _searchAlbums = results[1] as List<SearchCollection>;
+          _searchPlaylists = results[2] as List<SearchCollection>;
+        });
+      }
     } catch (_) {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _openCollection(SearchCollection col) async {
+    setState(() {
+      _selectedCollection = col;
+      _collectionSongs = [];
+      _loadingCollection = true;
+    });
+    final songs = await MusicApi.getCollectionSongs(col);
+    if (mounted) {
+      setState(() {
+        _collectionSongs = songs;
+        _loadingCollection = false;
+      });
+    }
+  }
+
+  Future<void> _saveCollectionAsPlaylist(SearchCollection col, List<Song> songs) async {
+    if (songs.isEmpty) return;
+    final pl = Playlist(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      name: col.title,
+      description: col.subtitle,
+      songs: songs,
+      createdAt: DateTime.now().millisecondsSinceEpoch,
+    );
+    _playlists = [pl, ..._playlists];
+    await widget.storage.savePlaylists(_playlists);
+    _syncToCloud();
+    if (mounted) setState(() {});
+    _showMsg('Saved "${col.title}" to Playlists!');
   }
 
   bool _isFav(Song s) => _favorites.any((f) => f.trackId == s.trackId);
@@ -600,34 +649,155 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Widget _buildSearchTab() {
+    final textCol = AuraColors.text(context);
+    final subCol = AuraColors.subtext(context);
+    final cardCol = AuraColors.card(context);
+
+    final openCol = _selectedCollection;
+    if (openCol != null) {
+      return ListView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(
+            children: [
+              IconButton(
+                onPressed: () => setState(() => _selectedCollection = null),
+                icon: Icon(Icons.arrow_back_rounded, color: textCol),
+              ),
+              Expanded(
+                child: Text(
+                  openCol.isPlaylist ? 'Playlist' : 'Movie / Album',
+                  style: TextStyle(color: subCol, fontSize: 14, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: cardCol,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AuraColors.accentOrange.withValues(alpha: 0.4)),
+            ),
+            child: Column(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: openCol.imageUrl.isNotEmpty
+                      ? CachedNetworkImage(imageUrl: openCol.imageUrl, width: 140, height: 140, fit: BoxFit.cover)
+                      : Container(
+                          width: 140,
+                          height: 140,
+                          color: AuraColors.elevated(context),
+                          child: const Icon(Icons.album_rounded, color: AuraColors.accentOrange, size: 54),
+                        ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  openCol.title,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: textCol, fontSize: 20, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 4),
+                Text(openCol.subtitle, textAlign: TextAlign.center, style: TextStyle(color: subCol, fontSize: 13)),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _collectionSongs.isEmpty
+                            ? null
+                            : () => _playSong(_collectionSongs.first, _collectionSongs),
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: const Text('Play All'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _collectionSongs.isEmpty
+                            ? null
+                            : () => _downloadZipWithFeedback(_collectionSongs, openCol.title),
+                        icon: const Icon(Icons.folder_zip_rounded, size: 18),
+                        label: const Text('Download ZIP'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _collectionSongs.isEmpty
+                        ? null
+                        : () => _saveCollectionAsPlaylist(openCol, _collectionSongs),
+                    icon: const Icon(Icons.playlist_add_rounded),
+                    label: const Text('Save to My Playlists'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (_loadingCollection)
+            const Padding(
+              padding: EdgeInsets.all(28),
+              child: Center(child: CircularProgressIndicator(color: AuraColors.accentOrange)),
+            )
+          else if (_collectionSongs.isEmpty)
+            Center(child: Text('No songs found in this album.', style: TextStyle(color: subCol)))
+          else
+            ..._collectionSongs.map(
+              (song) => SongTile(
+                song: song,
+                isFavorite: _isFav(song),
+                isPlayingNow: widget.player.currentSong?.trackId == song.trackId,
+                downloadStatus: widget.downloader.statusMap[song.trackId] ?? TrackDownloadStatus.idle,
+                onTap: () => _playSong(song, _collectionSongs),
+                onFavoriteTap: () => _toggleFav(song),
+                onDownloadTap: () => _downloadSingleWithFeedback(song, subFolder: openCol.title),
+                onAddToPlaylistTap: () => _showAddToPlaylistDialog(song),
+              ),
+            ),
+        ],
+      );
+    }
+
     return ListView(
+      physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       children: [
-        const Text('Search', style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold)),
+        Text('Search', style: TextStyle(color: textCol, fontSize: 28, fontWeight: FontWeight.bold)),
         const SizedBox(height: 14),
         TextField(
           controller: _searchCtrl,
-          style: const TextStyle(color: Colors.white),
+          style: TextStyle(color: textCol),
           textInputAction: TextInputAction.search,
           onSubmitted: _performSearch,
           decoration: InputDecoration(
-            hintText: 'What do you want to listen to?',
-            hintStyle: const TextStyle(color: AuraColors.textSecondary),
-            prefixIcon: const Icon(Icons.search_rounded, color: Colors.white),
+            hintText: 'Search songs, movies, or playlists...',
+            hintStyle: TextStyle(color: subCol),
+            prefixIcon: Icon(Icons.search_rounded, color: textCol),
             suffixIcon: _searchCtrl.text.isNotEmpty
                 ? IconButton(
-                    icon: const Icon(Icons.close_rounded, color: Colors.white),
+                    icon: Icon(Icons.close_rounded, color: textCol),
                     onPressed: () {
                       _searchCtrl.clear();
-                      setState(() => _searchSongs = []);
+                      setState(() {
+                        _searchSongs = [];
+                        _searchAlbums = [];
+                        _searchPlaylists = [];
+                      });
                     },
                   )
                 : null,
             filled: true,
-            fillColor: AuraColors.glassWhite,
+            fillColor: cardCol,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(28),
-              borderSide: const BorderSide(color: AuraColors.glassBorder),
+              borderSide: BorderSide(color: AuraColors.border(context)),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(28),
@@ -636,7 +806,7 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ),
         const SizedBox(height: 16),
-        const Text('Trending Searches', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        Text('Trending Searches', style: TextStyle(color: textCol, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -644,8 +814,8 @@ class _HomeShellState extends State<HomeShell> {
           children: _trendingTags
               .map(
                 (t) => ActionChip(
-                  label: Text(t, style: const TextStyle(color: Colors.white)),
-                  backgroundColor: AuraColors.glassWhite,
+                  label: Text(t, style: TextStyle(color: textCol)),
+                  backgroundColor: cardCol,
                   onPressed: () {
                     _searchCtrl.text = t;
                     _performSearch(t);
@@ -657,7 +827,41 @@ class _HomeShellState extends State<HomeShell> {
         const SizedBox(height: 16),
         if (_loading)
           const Center(child: CircularProgressIndicator(color: AuraColors.accentOrange))
-        else
+        else ...[
+          if (_searchAlbums.isNotEmpty) ...[
+            Text('Movies & Albums', style: TextStyle(color: textCol, fontSize: 17, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 174,
+              child: ListView.separated(
+                physics: const BouncingScrollPhysics(),
+                scrollDirection: Axis.horizontal,
+                itemCount: _searchAlbums.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                itemBuilder: (_, i) => _buildCollectionCard(_searchAlbums[i]),
+              ),
+            ),
+            const SizedBox(height: 18),
+          ],
+          if (_searchPlaylists.isNotEmpty) ...[
+            Text('Public Playlists', style: TextStyle(color: textCol, fontSize: 17, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 174,
+              child: ListView.separated(
+                physics: const BouncingScrollPhysics(),
+                scrollDirection: Axis.horizontal,
+                itemCount: _searchPlaylists.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                itemBuilder: (_, i) => _buildCollectionCard(_searchPlaylists[i]),
+              ),
+            ),
+            const SizedBox(height: 18),
+          ],
+          if (_searchSongs.isNotEmpty) ...[
+            Text('Songs', style: TextStyle(color: textCol, fontSize: 17, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+          ],
           ..._searchSongs.map(
             (song) => SongTile(
               song: song,
@@ -670,7 +874,55 @@ class _HomeShellState extends State<HomeShell> {
               onAddToPlaylistTap: () => _showAddToPlaylistDialog(song),
             ),
           ),
+        ],
       ],
+    );
+  }
+
+  Widget _buildCollectionCard(SearchCollection col) {
+    final textCol = AuraColors.text(context);
+    final subCol = AuraColors.subtext(context);
+    return InkWell(
+      onTap: () => _openCollection(col),
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        width: 132,
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: AuraColors.card(context),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AuraColors.border(context)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: col.imageUrl.isNotEmpty
+                  ? CachedNetworkImage(imageUrl: col.imageUrl, width: 116, height: 108, fit: BoxFit.cover)
+                  : Container(
+                      width: 116,
+                      height: 108,
+                      color: AuraColors.elevated(context),
+                      child: const Icon(Icons.album_rounded, color: AuraColors.accentOrange),
+                    ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              col.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: textCol, fontWeight: FontWeight.w600, fontSize: 12),
+            ),
+            Text(
+              col.subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: subCol, fontSize: 10),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
