@@ -31,24 +31,33 @@ class FullPlayerSheet extends StatefulWidget {
 
 class _FullPlayerSheetState extends State<FullPlayerSheet> {
   bool _showLyrics = false;
-  String? _lyrics;
+  LyricsData? _lyricsData;
   bool _loadingLyrics = false;
   String? _lyricsSongId;
+  final ScrollController _lyricsScrollCtrl = ScrollController();
+  int _lastActiveLyricIdx = -1;
+
+  @override
+  void dispose() {
+    _lyricsScrollCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _loadLyricsFor(Song song) async {
     setState(() {
       _loadingLyrics = true;
       _lyricsSongId = song.trackId;
-      _lyrics = null;
+      _lyricsData = null;
+      _lastActiveLyricIdx = -1;
     });
-    final text = await MusicApi.getLyrics(
+    final data = await MusicApi.getLyricsData(
       song.trackId,
       trackName: song.trackName,
       artistName: song.artistName,
     );
     if (mounted && _lyricsSongId == song.trackId) {
       setState(() {
-        _lyrics = text;
+        _lyricsData = data;
         _loadingLyrics = false;
       });
     }
@@ -137,31 +146,43 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                             ),
                           ),
                           Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           IconButton(
                             onPressed: () => Navigator.of(context).pop(),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints.tightFor(width: 38, height: 38),
                             style: IconButton.styleFrom(backgroundColor: AuraColors.surfaceCard),
-                            icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: 28),
+                            icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: 26),
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: AuraColors.accentOrange.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: AuraColors.accentOrange.withValues(alpha: 0.45)),
-                            ),
-                            child: const Text(
-                              'AURA • MADE BY ARYAN PATEL',
-                              style: TextStyle(
-                                color: AuraColors.accentOrange,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.8,
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: AuraColors.accentOrange.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: AuraColors.accentOrange.withValues(alpha: 0.45)),
+                                ),
+                                child: const FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    'AURA • ARYAN PATEL',
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      color: AuraColors.accentOrange,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 0.8,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
+                          const SizedBox(width: 8),
                           Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               InkWell(
                                 borderRadius: BorderRadius.circular(14),
@@ -173,7 +194,9 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                                   widget.player.setPlaybackRate(nextRate);
                                 },
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                  height: 38,
+                                  alignment: Alignment.center,
+                                  padding: const EdgeInsets.symmetric(horizontal: 10),
                                   decoration: BoxDecoration(
                                     color: widget.player.playbackRate != 1.0
                                         ? AuraColors.accentOrange.withValues(alpha: 0.22)
@@ -201,6 +224,8 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                               ),
                               const SizedBox(width: 6),
                               IconButton(
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints.tightFor(width: 38, height: 38),
                                 onPressed: () => _showSleepDialog(context),
                                 style: IconButton.styleFrom(
                                   backgroundColor: widget.player.sleepRemainingSec > 0
@@ -210,16 +235,18 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                                 icon: Icon(
                                   Icons.bedtime_rounded,
                                   color: widget.player.sleepRemainingSec > 0 ? AuraColors.accentOrange : Colors.white,
-                                  size: 20,
+                                  size: 19,
                                 ),
                               ),
                               const SizedBox(width: 6),
                               IconButton(
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints.tightFor(width: 38, height: 38),
                                 onPressed: () => Share.share(
                                   'Listening to ${song.trackName} by ${song.artistName} on AURA',
                                 ),
                                 style: IconButton.styleFrom(backgroundColor: AuraColors.surfaceCard),
-                                icon: const Icon(Icons.share_rounded, color: Colors.white, size: 20),
+                                icon: const Icon(Icons.share_rounded, color: Colors.white, size: 19),
                               ),
                             ],
                           ),
@@ -241,27 +268,7 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                                   ),
                                   child: _loadingLyrics
                                       ? const Center(child: CircularProgressIndicator(color: AuraColors.accentOrange))
-                                      : SingleChildScrollView(
-                                          child: Column(
-                                            children: [
-                                              const Text(
-                                                'LYRICS',
-                                                style: TextStyle(
-                                                  color: AuraColors.accentOrange,
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.bold,
-                                                  letterSpacing: 1.4,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 12),
-                                              Text(
-                                                _lyrics ?? 'Lyrics not available.',
-                                                textAlign: TextAlign.center,
-                                                style: const TextStyle(color: Colors.white, fontSize: 16, height: 1.6),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
+                                      : _buildLyricsContent(),
                                 )
                               : Stack(
                                   key: const ValueKey('art'),
@@ -428,34 +435,42 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                       ),
                       const SizedBox(height: 10),
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
                           IconButton(
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
                             onPressed: widget.player.toggleShuffle,
                             icon: Icon(
                               Icons.shuffle_rounded,
+                              size: 21,
                               color: widget.player.isShuffle ? AuraColors.accentOrange : AuraColors.textSecondary,
                             ),
                           ),
                           IconButton(
-                            iconSize: 32,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                            iconSize: 30,
                             onPressed: widget.player.previous,
                             icon: const Icon(Icons.skip_previous_rounded, color: Colors.white),
                           ),
                           IconButton(
-                            iconSize: 28,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                            iconSize: 24,
                             onPressed: () => widget.player.seekBySeconds(-10),
                             icon: const Icon(Icons.replay_10_rounded, color: Colors.white70),
                           ),
                           Container(
-                            width: 68,
-                            height: 68,
+                            width: 62,
+                            height: 62,
                             decoration: const BoxDecoration(
                               shape: BoxShape.circle,
                               gradient: LinearGradient(colors: [AuraColors.accentOrange, AuraColors.accentAmber]),
                             ),
                             child: IconButton(
-                              iconSize: 36,
+                              padding: EdgeInsets.zero,
+                              iconSize: 34,
                               onPressed: widget.player.togglePlayPause,
                               icon: Icon(
                                 widget.player.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
@@ -464,21 +479,28 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                             ),
                           ),
                           IconButton(
-                            iconSize: 28,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                            iconSize: 24,
                             onPressed: () => widget.player.seekBySeconds(10),
                             icon: const Icon(Icons.forward_10_rounded, color: Colors.white70),
                           ),
                           IconButton(
-                            iconSize: 32,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                            iconSize: 30,
                             onPressed: widget.player.next,
                             icon: const Icon(Icons.skip_next_rounded, color: Colors.white),
                           ),
                           IconButton(
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
                             onPressed: widget.player.cycleRepeat,
                             icon: Icon(
                               widget.player.repeatMode == AuraRepeatMode.one
                                   ? Icons.repeat_one_rounded
                                   : Icons.repeat_rounded,
+                              size: 21,
                               color: widget.player.repeatMode != AuraRepeatMode.off
                                   ? AuraColors.accentOrange
                                   : AuraColors.textSecondary,
@@ -499,6 +521,122 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
     );
   }
 
+  Widget _buildLyricsContent() {
+    final data = _lyricsData;
+    if (data == null) {
+      return const Center(
+        child: Text('Lyrics not available.', style: TextStyle(color: Colors.white70, fontSize: 15)),
+      );
+    }
+    if (!data.hasSynced) {
+      return SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        child: Column(
+          children: [
+            const Text(
+              'LYRICS',
+              style: TextStyle(
+                color: AuraColors.accentOrange,
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1.4,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              data.plainText,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 16, height: 1.65),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return ValueListenableBuilder<Duration>(
+      valueListenable: widget.player.positionNotifier,
+      builder: (_, pos, __) {
+        final lines = data.syncedLines;
+        int activeIdx = 0;
+        for (int i = 0; i < lines.length; i++) {
+          if (pos >= lines[i].timestamp) {
+            activeIdx = i;
+          } else {
+            break;
+          }
+        }
+        if (activeIdx != _lastActiveLyricIdx) {
+          _lastActiveLyricIdx = activeIdx;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (_lyricsScrollCtrl.hasClients) {
+              final targetOffset = ((activeIdx * 48.0) - 110).clamp(
+                0.0,
+                _lyricsScrollCtrl.position.maxScrollExtent,
+              );
+              _lyricsScrollCtrl.animateTo(
+                targetOffset,
+                duration: const Duration(milliseconds: 350),
+                curve: Curves.easeOutCubic,
+              );
+            }
+          });
+        }
+        return Column(
+          children: [
+            const Text(
+              'LIVE SYNCED LYRICS • TAP LINE TO SEEK',
+              style: TextStyle(
+                color: AuraColors.accentOrange,
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1.2,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Expanded(
+              child: ListView.builder(
+                controller: _lyricsScrollCtrl,
+                physics: const BouncingScrollPhysics(),
+                itemCount: lines.length,
+                itemBuilder: (_, i) {
+                  final isActive = i == activeIdx;
+                  final isPast = i < activeIdx;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      widget.player.seekTo(lines[i].timestamp);
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        color: isActive ? AuraColors.accentOrange.withValues(alpha: 0.14) : Colors.transparent,
+                      ),
+                      child: Text(
+                        lines[i].text,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: isActive
+                              ? AuraColors.accentOrange
+                              : (isPast ? Colors.white54 : Colors.white70),
+                          fontSize: isActive ? 18 : 15,
+                          fontWeight: isActive ? FontWeight.w800 : FontWeight.w500,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _actionPill({
     required IconData icon,
     required String label,
@@ -507,31 +645,36 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
   }) {
     return Expanded(
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: BoxDecoration(
             color: active ? AuraColors.accentOrange.withValues(alpha: 0.18) : AuraColors.surfaceCard,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(
               color: active ? AuraColors.accentOrange : AuraColors.glassBorder,
             ),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 16, color: active ? AuraColors.accentOrange : Colors.white),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  color: active ? AuraColors.accentOrange : Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 15, color: active ? AuraColors.accentOrange : Colors.white),
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: active ? AuraColors.accentOrange : Colors.white,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

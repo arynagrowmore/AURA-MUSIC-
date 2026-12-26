@@ -127,6 +127,8 @@ class SongTile extends StatelessWidget {
               if (onDownloadTap != null)
                 IconButton(
                   iconSize: 20,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(width: 34, height: 36),
                   onPressed: onDownloadTap,
                   icon: switch (downloadStatus) {
                     TrackDownloadStatus.downloading => const SizedBox(
@@ -145,31 +147,41 @@ class SongTile extends StatelessWidget {
               if (onAddToQueueTap != null)
                 IconButton(
                   tooltip: 'Add to Queue',
-                  iconSize: 21,
+                  iconSize: 20,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(width: 34, height: 36),
                   onPressed: onAddToQueueTap,
                   icon: Icon(Icons.queue_play_next_rounded, color: primaryText.withValues(alpha: 0.8)),
                 ),
               if (onAddToPlaylistTap != null)
                 IconButton(
                   tooltip: 'Add to Playlist',
-                  iconSize: 22,
+                  iconSize: 21,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(width: 34, height: 36),
                   onPressed: onAddToPlaylistTap,
                   icon: Icon(Icons.playlist_add_rounded, color: primaryText.withValues(alpha: 0.8)),
                 ),
               if (onShareTap != null)
                 IconButton(
                   iconSize: 19,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(width: 34, height: 36),
                   onPressed: onShareTap,
                   icon: const Icon(Icons.share_rounded, color: AuraColors.accentOrange),
                 ),
               if (onRemoveTap != null)
                 IconButton(
                   iconSize: 20,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(width: 34, height: 36),
                   onPressed: onRemoveTap,
                   icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFFF7A7A)),
                 ),
               IconButton(
                 iconSize: 20,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(width: 34, height: 36),
                 onPressed: onFavoriteTap,
                 icon: Icon(
                   isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,

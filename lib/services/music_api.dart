@@ -4,6 +4,22 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../models/song.dart';
 
+class SyncedLyricLine {
+  final Duration timestamp;
+  final String text;
+
+  const SyncedLyricLine({required this.timestamp, required this.text});
+}
+
+class LyricsData {
+  final List<SyncedLyricLine> syncedLines;
+  final String plainText;
+
+  const LyricsData({required this.syncedLines, required this.plainText});
+
+  bool get hasSynced => syncedLines.isNotEmpty;
+}
+
 class MusicApi {
   static const _baseUrl = 'https://www.jiosaavn.com/api.php';
 
@@ -222,11 +238,69 @@ class MusicApi {
     }
   }
 
-  static Future<String> getLyrics(
+  static List<SyncedLyricLine> _parseLrc(String lrc) {
+    final lines = <SyncedLyricLine>[];
+    final reg = RegExp(r'\[(\d+):(\d+)(?:\.(\d+))?\](.*)');
+    for (final raw in lrc.split('\n')) {
+      final m = reg.firstMatch(raw.trim());
+      if (m == null) continue;
+      final min = int.tryParse(m.group(1) ?? '0') ?? 0;
+      final sec = int.tryParse(m.group(2) ?? '0') ?? 0;
+      final fracStr = m.group(3) ?? '0';
+      final ms = fracStr.length == 2
+          ? (int.tryParse(fracStr) ?? 0) * 10
+          : (int.tryParse(fracStr.padRight(3, '0').substring(0, 3)) ?? 0);
+      final text = (m.group(4) ?? '').trim();
+      if (text.isEmpty) continue;
+      lines.add(SyncedLyricLine(
+        timestamp: Duration(minutes: min, seconds: sec, milliseconds: ms),
+        text: text,
+      ));
+    }
+    lines.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    return lines;
+  }
+
+  static Future<LyricsData> getLyricsData(
     String songId, {
     String trackName = '',
     String artistName = '',
   }) async {
+    String? fallbackPlain;
+
+    if (trackName.isNotEmpty) {
+      final cleanTitle = trackName.replaceAll(RegExp(r'\s*[\(\[].*?[\)\]]'), '').trim();
+      final firstArtist = artistName.split(',').first.trim();
+      final queries = <String>[
+        if (firstArtist.isNotEmpty && firstArtist != 'Unknown Artist') '$cleanTitle $firstArtist',
+        cleanTitle,
+      ];
+      for (final q in queries) {
+        try {
+          final lrcUri = Uri.parse('https://lrclib.net/api/search').replace(queryParameters: {'q': q});
+          final res = await http.get(lrcUri).timeout(const Duration(seconds: 10));
+          if (res.statusCode == 200) {
+            final list = jsonDecode(res.body) as List<dynamic>;
+            for (final item in list) {
+              if (item is! Map<String, dynamic>) continue;
+              final synced = item['syncedLyrics']?.toString().trim() ?? '';
+              if (synced.isNotEmpty) {
+                final parsed = _parseLrc(synced);
+                if (parsed.isNotEmpty) {
+                  return LyricsData(
+                    syncedLines: parsed,
+                    plainText: parsed.map((e) => e.text).join('\n'),
+                  );
+                }
+              }
+              final plain = item['plainLyrics']?.toString().trim() ?? '';
+              if (plain.isNotEmpty) fallbackPlain ??= plain;
+            }
+          }
+        } catch (_) {}
+      }
+    }
+
     try {
       final uri = Uri.parse(_baseUrl).replace(queryParameters: {
         'lyrics_id': songId,
@@ -244,41 +318,25 @@ class MusicApi {
             .replaceAll('<br />', '\n')
             .replaceAll(RegExp(r'<[^>]*>'), '')
             .trim();
-        if (cleaned.isNotEmpty) return cleaned;
+        if (cleaned.isNotEmpty) {
+          return LyricsData(syncedLines: const [], plainText: cleaned);
+        }
       }
     } catch (_) {}
 
-    // Fallback: LRCLIB public lyrics API (supports Hindi, Punjabi, English & CORS)
-    if (trackName.isNotEmpty) {
-      final cleanTitle = trackName
-          .replaceAll(RegExp(r'\s*[\(\[].*?[\)\]]'), '')
-          .trim();
-      final firstArtist = artistName.split(',').first.trim();
-      final queries = <String>[
-        if (firstArtist.isNotEmpty && firstArtist != 'Unknown Artist') '$cleanTitle $firstArtist',
-        cleanTitle,
-      ];
-      for (final q in queries) {
-        try {
-          final lrcUri = Uri.parse('https://lrclib.net/api/search').replace(queryParameters: {'q': q});
-          final res = await http.get(lrcUri).timeout(const Duration(seconds: 10));
-          if (res.statusCode == 200) {
-            final list = jsonDecode(res.body) as List<dynamic>;
-            for (final item in list) {
-              if (item is! Map<String, dynamic>) continue;
-              final plain = item['plainLyrics']?.toString().trim() ?? '';
-              if (plain.isNotEmpty) return plain;
-              final synced = item['syncedLyrics']?.toString().trim() ?? '';
-              if (synced.isNotEmpty) {
-                return synced.replaceAll(RegExp(r'\[\d+:\d+(\.\d+)?\]\s*'), '').trim();
-              }
-            }
-          }
-        } catch (_) {}
-      }
-    }
+    return LyricsData(
+      syncedLines: const [],
+      plainText: fallbackPlain ?? 'Lyrics not available for this track.',
+    );
+  }
 
-    return 'Lyrics not available for this track.';
+  static Future<String> getLyrics(
+    String songId, {
+    String trackName = '',
+    String artistName = '',
+  }) async {
+    final data = await getLyricsData(songId, trackName: trackName, artistName: artistName);
+    return data.plainText;
   }
 }
 
