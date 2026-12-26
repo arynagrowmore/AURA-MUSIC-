@@ -32,6 +32,7 @@ class PlayerService extends ChangeNotifier {
   int sleepRemainingSec = 0;
   Timer? _sleepTimer;
   bool _isTransitioning = false;
+  int _playSeq = 0;
   bool _wasPlayingBeforeCall = false;
   bool _hasLoadedSource = false;
   void Function(Song song, int positionMs)? onPersistLastPlayed;
@@ -191,6 +192,7 @@ class PlayerService extends ChangeNotifier {
       return;
     }
 
+    final seq = ++_playSeq;
     _isTransitioning = true;
     _wasPlayingBeforeCall = false;
     _hasLoadedSource = true;
@@ -199,6 +201,8 @@ class PlayerService extends ChangeNotifier {
     positionNotifier.value = initialPos;
     durationNotifier.value = Duration.zero;
     isPlaying = true;
+    notifyListeners();
+
     onPersistLastPlayed?.call(resolvedSong, initialPos.inMilliseconds);
     audioHandler?.updateNowPlaying(resolvedSong, Duration.zero);
     audioHandler?.updatePlayback(isPlaying: true, position: initialPos, duration: Duration.zero);
@@ -206,12 +210,8 @@ class PlayerService extends ChangeNotifier {
       updateWebMediaMetadata(resolvedSong.trackName, resolvedSong.artistName, resolvedSong.artworkUrl);
       updateWebMediaPlayback(true, initialPos.inMilliseconds / 1000.0, 0);
     }
-    notifyListeners();
 
     try {
-      if (!kIsWeb) {
-        await _audio.stop();
-      }
       final src = resolvedSong.streamUrl;
       if (!kIsWeb && !src.startsWith('http') && File(src).existsSync()) {
         await _audio.play(DeviceFileSource(src), position: startAt);
@@ -219,10 +219,14 @@ class PlayerService extends ChangeNotifier {
         await _audio.play(UrlSource(MusicApi.ensure320KbpsUrl(src)), position: startAt);
       }
     } catch (_) {
-      isPlaying = false;
-      notifyListeners();
+      if (seq == _playSeq) {
+        isPlaying = false;
+        notifyListeners();
+      }
     } finally {
-      _isTransitioning = false;
+      if (seq == _playSeq) {
+        _isTransitioning = false;
+      }
     }
   }
 

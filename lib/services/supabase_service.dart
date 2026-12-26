@@ -49,10 +49,10 @@ class SupabaseService extends ChangeNotifier {
     await prefs.remove('sb_is_guest_v1');
 
     if (refreshToken != null && accessToken != null) {
-      final ok = await _refreshSession();
-      if (!ok) {
-        await signOut();
-      }
+      // Refresh in background so app startup / first frame is instant
+      _refreshSession().then((ok) {
+        if (!ok) signOut();
+      });
     }
     notifyListeners();
   }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ui';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -60,6 +61,9 @@ class _HomeShellState extends State<HomeShell> {
   int _searchPage = 1;
   String _activeArtist = 'All';
   final _searchCtrl = TextEditingController();
+  final _heroCtrl = PageController();
+  Timer? _heroTimer;
+  int _heroIndex = 0;
 
   static const _artists = [
     'All',
@@ -87,6 +91,24 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     _initData();
+    _heroTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      final count = _homeSongs.length.clamp(0, 5);
+      if (count <= 1 || !_heroCtrl.hasClients) return;
+      final next = (_heroIndex + 1) % count;
+      _heroCtrl.animateToPage(
+        next,
+        duration: const Duration(milliseconds: 520),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _heroTimer?.cancel();
+    _heroCtrl.dispose();
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   String get _accountId => widget.supabase.userId ?? 'default';
@@ -666,7 +688,6 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Widget _buildHomeTab() {
-    final hero = _homeSongs.firstOrNull;
     return CustomScrollView(
       cacheExtent: 600,
       physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
@@ -734,73 +755,9 @@ class _HomeShellState extends State<HomeShell> {
                   const SizedBox(height: 16),
                   _buildQuickPlayGrid(_recentSongs.isNotEmpty ? _recentSongs : _homeSongs),
                 ],
-                if (hero != null) ...[
+                if (_homeSongs.isNotEmpty) ...[
                   const SizedBox(height: 18),
-                  Container(
-                    height: 176,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: AuraColors.accentOrange.withValues(alpha: 0.7)),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(21),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          if (hero.artworkUrl.isNotEmpty)
-                            CachedNetworkImage(imageUrl: hero.artworkUrl, fit: BoxFit.cover),
-                          Container(
-                            padding: const EdgeInsets.all(18),
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [Color(0xEE08090D), Color(0xCC0C0D14), Color(0x4408090D)],
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: AuraColors.accentOrange.withValues(alpha: 0.22),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: AuraColors.accentOrange),
-                                  ),
-                                  child: const Text('TRENDING #1',
-                                      style: TextStyle(
-                                          color: AuraColors.accentAmber, fontSize: 10, fontWeight: FontWeight.bold)),
-                                ),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(hero.trackName,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                            color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-                                    Text(hero.artistName,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(color: AuraColors.textSecondary, fontSize: 13)),
-                                  ],
-                                ),
-                                FilledButton.icon(
-                                  onPressed: () => _playSong(hero, _homeSongs),
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: AuraColors.accentOrange,
-                                    foregroundColor: Colors.black,
-                                  ),
-                                  icon: const Icon(Icons.play_arrow_rounded),
-                                  label: const Text('Play Now', style: TextStyle(fontWeight: FontWeight.bold)),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  _buildHeroCarousel(_homeSongs.take(5).toList()),
                 ],
                 const SizedBox(height: 20),
                 Text('Popular Artists',
@@ -1694,6 +1651,108 @@ class _HomeShellState extends State<HomeShell> {
     if (h < 12) return 'Good Morning,';
     if (h < 17) return 'Good Afternoon,';
     return 'Good Evening,';
+  }
+
+  Widget _buildHeroCarousel(List<Song> items) {
+    return Column(
+      children: [
+        SizedBox(
+          height: 178,
+          child: PageView.builder(
+            controller: _heroCtrl,
+            itemCount: items.length,
+            onPageChanged: (i) => setState(() => _heroIndex = i),
+            itemBuilder: (_, i) {
+              final hero = items[i];
+              return Container(
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: AuraColors.accentOrange.withValues(alpha: 0.7)),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(21),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (hero.artworkUrl.isNotEmpty)
+                        CachedNetworkImage(imageUrl: hero.artworkUrl, fit: BoxFit.cover),
+                      Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [Color(0xEE08090D), Color(0xCC0C0D14), Color(0x4408090D)],
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: AuraColors.accentOrange.withValues(alpha: 0.22),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: AuraColors.accentOrange),
+                              ),
+                              child: Text('TRENDING #${i + 1}',
+                                  style: const TextStyle(
+                                      color: AuraColors.accentAmber, fontSize: 10, fontWeight: FontWeight.bold)),
+                            ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(hero.trackName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                                Text(hero.artistName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: AuraColors.textSecondary, fontSize: 13)),
+                              ],
+                            ),
+                            FilledButton.icon(
+                              onPressed: () => _playSong(hero, _homeSongs),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AuraColors.accentOrange,
+                                foregroundColor: Colors.black,
+                              ),
+                              icon: const Icon(Icons.play_arrow_rounded),
+                              label: const Text('Play Now', style: TextStyle(fontWeight: FontWeight.bold)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        if (items.length > 1) ...[
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(items.length, (i) {
+              final active = i == _heroIndex;
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: active ? 18 : 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(3),
+                  color: active ? AuraColors.accent(context) : AuraColors.border(context),
+                ),
+              );
+            }),
+          ),
+        ],
+      ],
+    );
   }
 
   Widget _buildQuickPlayGrid(List<Song> source) {
