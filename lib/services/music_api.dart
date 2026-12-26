@@ -14,8 +14,16 @@ class MusicApi {
       }).timeout(const Duration(seconds: 15));
     }
     try {
-      final direct = await http.get(uri).timeout(const Duration(seconds: 6));
-      if (direct.statusCode == 200) return direct;
+      final sameOrigin = Uri.base.resolve('/api/saavn').replace(queryParameters: uri.queryParameters);
+      final localRes = await http.get(sameOrigin).timeout(const Duration(seconds: 10));
+      if (localRes.statusCode == 200 && localRes.body.trimLeft().startsWith('{')) {
+        return localRes;
+      }
+    } catch (_) {}
+    try {
+      final corsProxy = Uri.parse('https://corsproxy.io/?${Uri.encodeComponent(uri.toString())}');
+      final res = await http.get(corsProxy).timeout(const Duration(seconds: 10));
+      if (res.statusCode == 200) return res;
     } catch (_) {}
     final proxied = Uri.parse('https://api.allorigins.win/raw?url=${Uri.encodeComponent(uri.toString())}');
     return http.get(proxied).timeout(const Duration(seconds: 15));
@@ -63,7 +71,7 @@ class MusicApi {
         .trim();
   }
 
-  static Future<List<Song>> searchSongs(String query, {int page = 1, int limit = 30}) async {
+  static Future<List<Song>> searchSongs(String query, {int page = 1, int limit = 50}) async {
     final uri = Uri.parse(_baseUrl).replace(queryParameters: {
       'q': query,
       '__call': 'search.getResults',
@@ -81,27 +89,7 @@ class MusicApi {
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     final results = data['results'] as List<dynamic>? ?? [];
-    final songs = <Song>[];
-    for (final item in results) {
-      if (item is! Map<String, dynamic>) continue;
-      final id = item['id']?.toString() ?? '';
-      final stream = decryptMediaUrl(item['encrypted_media_url']?.toString());
-      if (id.isEmpty || stream.isEmpty) continue;
-      final rawImage = (item['image']?.toString() ?? '')
-          .replaceFirst('http://', 'https://')
-          .replaceAll('150x150', '500x500')
-          .replaceAll('50x50', '500x500');
-      songs.add(
-        Song(
-          trackId: id,
-          trackName: _cleanText(item['song']?.toString()).ifEmpty('Unknown Track'),
-          artistName: _cleanText(item['singers']?.toString()).ifEmpty('Unknown Artist'),
-          artworkUrl: rawImage,
-          streamUrl: stream,
-        ),
-      );
-    }
-    return songs;
+    return _parseSongList(results);
   }
 
   static List<Song> _parseSongList(List<dynamic> list) {
@@ -109,17 +97,34 @@ class MusicApi {
     for (final item in list) {
       if (item is! Map<String, dynamic>) continue;
       final id = item['id']?.toString() ?? '';
-      final stream = decryptMediaUrl(item['encrypted_media_url']?.toString());
+      final moreInfo = item['more_info'] is Map<String, dynamic>
+          ? item['more_info'] as Map<String, dynamic>
+          : null;
+      var stream = decryptMediaUrl(
+        (item['encrypted_media_url'] ?? moreInfo?['encrypted_media_url'])?.toString(),
+      );
+      if (stream.isEmpty) {
+        final preview = item['media_preview_url']?.toString() ?? '';
+        if (preview.isNotEmpty) {
+          stream = ensure320KbpsUrl(
+            preview.replaceFirst('preview.saavncdn.com', 'aac.saavncdn.com'),
+          );
+        }
+      }
       if (id.isEmpty || stream.isEmpty) continue;
       final rawImage = (item['image']?.toString() ?? '')
           .replaceFirst('http://', 'https://')
           .replaceAll('150x150', '500x500')
           .replaceAll('50x50', '500x500');
+      final title = _cleanText((item['song'] ?? item['title'])?.toString()).ifEmpty('Unknown Track');
+      final artist = _cleanText(
+        (item['singers'] ?? item['primary_artists'] ?? moreInfo?['singers'])?.toString(),
+      ).ifEmpty('Unknown Artist');
       songs.add(
         Song(
           trackId: id,
-          trackName: _cleanText(item['song']?.toString()).ifEmpty('Unknown Track'),
-          artistName: _cleanText(item['singers']?.toString()).ifEmpty('Unknown Artist'),
+          trackName: title,
+          artistName: artist,
           artworkUrl: rawImage,
           streamUrl: stream,
         ),
@@ -128,7 +133,7 @@ class MusicApi {
     return songs;
   }
 
-  static Future<List<SearchCollection>> searchAlbums(String query, {int limit = 10}) async {
+  static Future<List<SearchCollection>> searchAlbums(String query, {int limit = 15}) async {
     try {
       final uri = Uri.parse(_baseUrl).replace(queryParameters: {
         'q': query,
@@ -156,7 +161,7 @@ class MusicApi {
     }
   }
 
-  static Future<List<SearchCollection>> searchPublicPlaylists(String query, {int limit = 10}) async {
+  static Future<List<SearchCollection>> searchPublicPlaylists(String query, {int limit = 15}) async {
     try {
       final uri = Uri.parse(_baseUrl).replace(queryParameters: {
         'q': query,
@@ -166,7 +171,7 @@ class MusicApi {
         'p': '1',
         'cc': 'in',
       });
-      final res = await http.get(uri).timeout(const Duration(seconds: 12));
+      final res = await _safeGet(uri);
       if (res.statusCode != 200) return [];
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       final results = data['results'] as List<dynamic>? ?? [];
@@ -196,6 +201,8 @@ class MusicApi {
                 'listid': col.id,
                 '__call': 'playlist.getDetails',
                 '_format': 'json',
+                'n': '100',
+                'p': '1',
                 'cc': 'in',
               }
             : {

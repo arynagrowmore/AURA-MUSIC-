@@ -50,6 +50,12 @@ class _HomeShellState extends State<HomeShell> {
   bool _showOffline = false;
   bool _loading = false;
   bool _syncingCloud = true;
+  bool _loadingMoreHome = false;
+  bool _loadingMoreSearch = false;
+  String _homeQuery = 'Latest Hindi Hits 2025';
+  String _searchQuery = '';
+  int _homePage = 1;
+  int _searchPage = 1;
   String _activeArtist = 'All';
   final _searchCtrl = TextEditingController();
 
@@ -134,9 +140,11 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Future<void> _fetchHome(String query) async {
+    _homeQuery = query;
+    _homePage = 1;
     setState(() => _loading = true);
     try {
-      final res = await MusicApi.searchSongs(query);
+      final res = await MusicApi.searchSongs(query, page: 1);
       if (mounted) setState(() => _homeSongs = res);
     } catch (_) {
     } finally {
@@ -144,15 +152,37 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  Future<void> _loadMoreHome() async {
+    if (_loadingMoreHome) return;
+    setState(() => _loadingMoreHome = true);
+    try {
+      final nextPage = _homePage + 1;
+      final more = await MusicApi.searchSongs(_homeQuery, page: nextPage);
+      if (mounted && more.isNotEmpty) {
+        final existingIds = _homeSongs.map((s) => s.trackId).toSet();
+        final fresh = more.where((s) => !existingIds.contains(s.trackId)).toList();
+        setState(() {
+          _homePage = nextPage;
+          _homeSongs = [..._homeSongs, ...fresh];
+        });
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loadingMoreHome = false);
+    }
+  }
+
   Future<void> _performSearch(String query) async {
     final q = query.trim();
     if (q.isEmpty) return;
+    _searchQuery = q;
+    _searchPage = 1;
     setState(() {
       _loading = true;
       _selectedCollection = null;
     });
     try {
-      final songsF = MusicApi.searchSongs(q);
+      final songsF = MusicApi.searchSongs(q, page: 1);
       final albumsF = MusicApi.searchAlbums(q);
       final playlistsF = MusicApi.searchPublicPlaylists(q);
       final results = await Future.wait([songsF, albumsF, playlistsF]);
@@ -166,6 +196,26 @@ class _HomeShellState extends State<HomeShell> {
     } catch (_) {
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadMoreSearch() async {
+    if (_loadingMoreSearch || _searchQuery.isEmpty) return;
+    setState(() => _loadingMoreSearch = true);
+    try {
+      final nextPage = _searchPage + 1;
+      final more = await MusicApi.searchSongs(_searchQuery, page: nextPage);
+      if (mounted && more.isNotEmpty) {
+        final existingIds = _searchSongs.map((s) => s.trackId).toSet();
+        final fresh = more.where((s) => !existingIds.contains(s.trackId)).toList();
+        setState(() {
+          _searchPage = nextPage;
+          _searchSongs = [..._searchSongs, ...fresh];
+        });
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loadingMoreSearch = false);
     }
   }
 
@@ -754,8 +804,22 @@ class _HomeShellState extends State<HomeShell> {
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             sliver: SliverList.builder(
-              itemCount: _homeSongs.length,
+              itemCount: _homeSongs.length + (_homeSongs.isNotEmpty ? 1 : 0),
               itemBuilder: (_, i) {
+                if (i == _homeSongs.length) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Center(
+                      child: _loadingMoreHome
+                          ? const CircularProgressIndicator(color: AuraColors.accentOrange)
+                          : OutlinedButton.icon(
+                              onPressed: _loadMoreHome,
+                              icon: const Icon(Icons.expand_more_rounded),
+                              label: const Text('Load More Songs'),
+                            ),
+                    ),
+                  );
+                }
                 final song = _homeSongs[i];
                 return SongTile(
                   song: song,
@@ -1000,6 +1064,19 @@ class _HomeShellState extends State<HomeShell> {
               onAddToPlaylistTap: () => _showAddToPlaylistDialog(song),
             ),
           ),
+          if (_searchSongs.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Center(
+                child: _loadingMoreSearch
+                    ? const CircularProgressIndicator(color: AuraColors.accentOrange)
+                    : OutlinedButton.icon(
+                        onPressed: _loadMoreSearch,
+                        icon: const Icon(Icons.expand_more_rounded),
+                        label: const Text('Load More Songs'),
+                      ),
+              ),
+            ),
         ],
       ],
     );
