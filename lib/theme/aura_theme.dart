@@ -7,8 +7,8 @@ class AuraColors {
   static const glassWhite = Color(0x14FFFFFF);
   static const glassBorder = Color(0x28FFFFFF);
   static const borderSubtle = Color(0xFF232736);
-  static const accentOrange = Color(0xFFFF4D15);
-  static const accentAmber = Color(0xFFFF8C3B);
+  static const accentOrange = Color(0xFF76EE00);
+  static const accentAmber = Color(0xFFA8FF4D);
   static const textPrimary = Color(0xFFFFFFFF);
   static const textSecondary = Color(0xFF9EA5B5);
 
