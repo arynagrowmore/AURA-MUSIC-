@@ -75,6 +75,32 @@ class StorageService {
     );
   }
 
+  Future<void> saveLastPlayed(Song song, int positionMs, {String accountId = 'guest'}) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _k('aura_last_played_v2', accountId),
+      jsonEncode({
+        'song': song.toJson(),
+        'positionMs': positionMs < 0 ? 0 : positionMs,
+      }),
+    );
+  }
+
+  Future<(Song, int)?> getLastPlayed({String accountId = 'guest'}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_k('aura_last_played_v2', accountId));
+    if (raw == null) return null;
+    try {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      final song = Song.fromJson(Map<String, dynamic>.from(map['song']));
+      final pos = (map['positionMs'] as num?)?.toInt() ?? 0;
+      if (song.trackId.isEmpty) return null;
+      return (song, pos);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<bool> getIsDarkMode() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_keyDarkMode) ?? true;

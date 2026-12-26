@@ -32,6 +32,9 @@ class PlayerService extends ChangeNotifier {
   Timer? _sleepTimer;
   bool _isTransitioning = false;
   bool _wasPlayingBeforeCall = false;
+  bool _hasLoadedSource = false;
+  void Function(Song song, int positionMs)? onPersistLastPlayed;
+  DateTime _lastSavedTime = DateTime.fromMillisecondsSinceEpoch(0);
   StreamSubscription<audio_sess.AudioInterruptionEvent>? _interruptionSub;
   StreamSubscription<void>? _becomingNoisySub;
 
@@ -57,6 +60,14 @@ class PlayerService extends ChangeNotifier {
     });
     _audio.onPositionChanged.listen((pos) {
       positionNotifier.value = pos;
+      final curr = currentSong;
+      if (curr != null && isPlaying) {
+        final now = DateTime.now();
+        if (now.difference(_lastSavedTime).inSeconds >= 3) {
+          _lastSavedTime = now;
+          onPersistLastPlayed?.call(curr, pos.inMilliseconds);
+        }
+      }
     });
     _audio.onDurationChanged.listen((dur) {
       durationNotifier.value = dur;
@@ -111,7 +122,26 @@ class PlayerService extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<void> play(Song song, {List<Song> playlist = const [], bool forceRestart = false}) async {
+  void restoreLastPlayed(Song song, int positionMs, {List<Song> playlist = const []}) {
+    if (currentSong != null) return;
+    final resolvedSong = _downloader.resolveOfflineSong(song);
+    currentSong = resolvedSong;
+    queue = playlist.isNotEmpty
+        ? playlist.map((s) => _downloader.resolveOfflineSong(s)).toList()
+        : [resolvedSong];
+    isPlaying = false;
+    _hasLoadedSource = false;
+    positionNotifier.value = Duration(milliseconds: positionMs.clamp(0, 36000000));
+    audioHandler?.updateNowPlaying(resolvedSong, Duration.zero);
+    notifyListeners();
+  }
+
+  Future<void> play(
+    Song song, {
+    List<Song> playlist = const [],
+    bool forceRestart = false,
+    Duration? startAt,
+  }) async {
     final resolvedList = playlist.isNotEmpty
         ? playlist.map((s) => _downloader.resolveOfflineSong(s)).toList()
         : [_downloader.resolveOfflineSong(song)];
@@ -121,6 +151,7 @@ class PlayerService extends ChangeNotifier {
 
     final isMidTrack = duration > Duration.zero && position < (duration - const Duration(seconds: 2));
     if (!forceRestart &&
+        _hasLoadedSource &&
         currentSong?.trackId == resolvedSong.trackId &&
         !isPlaying &&
         position > Duration.zero &&
@@ -131,21 +162,24 @@ class PlayerService extends ChangeNotifier {
 
     _isTransitioning = true;
     _wasPlayingBeforeCall = false;
+    _hasLoadedSource = true;
     currentSong = resolvedSong;
-    positionNotifier.value = Duration.zero;
+    final initialPos = startAt ?? Duration.zero;
+    positionNotifier.value = initialPos;
     durationNotifier.value = Duration.zero;
     isPlaying = true;
+    onPersistLastPlayed?.call(resolvedSong, initialPos.inMilliseconds);
     audioHandler?.updateNowPlaying(resolvedSong, Duration.zero);
-    audioHandler?.updatePlayback(isPlaying: true, position: Duration.zero, duration: Duration.zero);
+    audioHandler?.updatePlayback(isPlaying: true, position: initialPos, duration: Duration.zero);
     notifyListeners();
 
     try {
       await _audio.stop();
       final src = resolvedSong.streamUrl;
       if (!kIsWeb && !src.startsWith('http') && File(src).existsSync()) {
-        await _audio.play(DeviceFileSource(src));
+        await _audio.play(DeviceFileSource(src), position: startAt);
       } else {
-        await _audio.play(UrlSource(MusicApi.ensure320KbpsUrl(src)));
+        await _audio.play(UrlSource(MusicApi.ensure320KbpsUrl(src)), position: startAt);
       }
     } catch (_) {
       isPlaying = false;
@@ -159,6 +193,17 @@ class PlayerService extends ChangeNotifier {
     if (isPlaying) {
       _wasPlayingBeforeCall = false;
       await _audio.pause();
+      final curr = currentSong;
+      if (curr != null) {
+        onPersistLastPlayed?.call(curr, position.inMilliseconds);
+      }
+    } else if (!_hasLoadedSource && currentSong != null) {
+      await play(
+        currentSong!,
+        playlist: queue,
+        forceRestart: true,
+        startAt: position > Duration.zero ? position : null,
+      );
     } else {
       await _audio.resume();
     }

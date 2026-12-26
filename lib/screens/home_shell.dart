@@ -84,10 +84,17 @@ class _HomeShellState extends State<HomeShell> {
   String get _accountId => widget.supabase.userId ?? 'guest';
 
   Future<void> _initData() async {
+    widget.player.onPersistLastPlayed = (song, posMs) {
+      widget.storage.saveLastPlayed(song, posMs, accountId: _accountId);
+    };
     _username = await widget.storage.getUsername(accountId: _accountId);
     _favorites = await widget.storage.getFavorites(accountId: _accountId);
     _playlists = await widget.storage.getPlaylists(accountId: _accountId);
     _recentSongs = await widget.storage.getRecentSongs(accountId: _accountId);
+    final lastPlayed = await widget.storage.getLastPlayed(accountId: _accountId);
+    if (lastPlayed != null && widget.player.currentSong == null) {
+      widget.player.restoreLastPlayed(lastPlayed.$1, lastPlayed.$2, playlist: _recentSongs);
+    }
     if (mounted) setState(() {});
     await Future.wait([
       _fetchHome('Latest Hindi Hits 2025'),
