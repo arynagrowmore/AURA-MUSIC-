@@ -1,0 +1,50 @@
+import 'dart:js_interop';
+
+@JS('AuraMediaBridge.updateMetadata')
+external void _jsUpdateMetadata(JSString title, JSString artist, JSString artwork);
+
+@JS('AuraMediaBridge.updatePlayback')
+external void _jsUpdatePlayback(JSBoolean isPlaying, JSNumber posSec, JSNumber durSec);
+
+@JS('__auraOnPlay')
+external set _onPlay(JSFunction? fn);
+
+@JS('__auraOnPause')
+external set _onPause(JSFunction? fn);
+
+@JS('__auraOnNext')
+external set _onNext(JSFunction? fn);
+
+@JS('__auraOnPrev')
+external set _onPrev(JSFunction? fn);
+
+@JS('__auraOnSeek')
+external set _onSeek(JSFunction? fn);
+
+void initWebMediaSession({
+  required void Function() onPlay,
+  required void Function() onPause,
+  required void Function() onNext,
+  required void Function() onPrev,
+  required void Function(double seconds) onSeek,
+}) {
+  try {
+    _onPlay = (() => onPlay()).toJS;
+    _onPause = (() => onPause()).toJS;
+    _onNext = (() => onNext()).toJS;
+    _onPrev = (() => onPrev()).toJS;
+    _onSeek = ((JSNumber sec) => onSeek(sec.toDartDouble)).toJS;
+  } catch (_) {}
+}
+
+void updateWebMediaMetadata(String title, String artist, String artworkUrl) {
+  try {
+    _jsUpdateMetadata(title.toJS, artist.toJS, artworkUrl.toJS);
+  } catch (_) {}
+}
+
+void updateWebMediaPlayback(bool isPlaying, double positionSec, double durationSec) {
+  try {
+    _jsUpdatePlayback(isPlaying.toJS, positionSec.toJS, durationSec.toJS);
+  } catch (_) {}
+}

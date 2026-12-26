@@ -8,6 +8,7 @@ import '../models/song.dart';
 import 'aura_audio_handler.dart';
 import 'downloader_service.dart';
 import 'music_api.dart';
+import 'web_media_session_stub.dart' if (dart.library.js_interop) 'web_media_session_web.dart';
 
 enum AuraRepeatMode { off, all, one }
 
@@ -47,11 +48,34 @@ class PlayerService extends ChangeNotifier {
     audioHandler?.onPreviousCallback = () async => await previous();
     audioHandler?.onSeekCallback = (pos) async => await seekTo(pos);
 
+    if (kIsWeb) {
+      initWebMediaSession(
+        onPlay: () {
+          if (!_hasLoadedSource && currentSong != null) {
+            togglePlayPause();
+          } else {
+            _audio.resume();
+          }
+        },
+        onPause: () => _audio.pause(),
+        onNext: () => next(),
+        onPrev: () => previous(),
+        onSeek: (sec) => seekTo(Duration(milliseconds: (sec * 1000).round())),
+      );
+    }
+
     _audio.onPlayerStateChanged.listen((state) {
       final playing = state == PlayerState.playing;
       if (isPlaying != playing) {
         isPlaying = playing;
         audioHandler?.updatePlayback(isPlaying: isPlaying, position: position, duration: duration);
+        if (kIsWeb) {
+          updateWebMediaPlayback(
+            isPlaying,
+            position.inMilliseconds / 1000.0,
+            duration.inMilliseconds / 1000.0,
+          );
+        }
         notifyListeners();
       }
       if (state == PlayerState.completed && !_isTransitioning) {
@@ -72,6 +96,9 @@ class PlayerService extends ChangeNotifier {
     _audio.onDurationChanged.listen((dur) {
       durationNotifier.value = dur;
       audioHandler?.updatePlayback(isPlaying: isPlaying, position: position, duration: dur);
+      if (kIsWeb) {
+        updateWebMediaPlayback(isPlaying, position.inMilliseconds / 1000.0, dur.inMilliseconds / 1000.0);
+      }
     });
     _audio.onPlayerComplete.listen((_) => _handleTrackComplete());
   }
@@ -133,6 +160,10 @@ class PlayerService extends ChangeNotifier {
     _hasLoadedSource = false;
     positionNotifier.value = Duration(milliseconds: positionMs.clamp(0, 36000000));
     audioHandler?.updateNowPlaying(resolvedSong, Duration.zero);
+    if (kIsWeb) {
+      updateWebMediaMetadata(resolvedSong.trackName, resolvedSong.artistName, resolvedSong.artworkUrl);
+      updateWebMediaPlayback(false, positionNotifier.value.inMilliseconds / 1000.0, 0);
+    }
     notifyListeners();
   }
 
@@ -171,10 +202,16 @@ class PlayerService extends ChangeNotifier {
     onPersistLastPlayed?.call(resolvedSong, initialPos.inMilliseconds);
     audioHandler?.updateNowPlaying(resolvedSong, Duration.zero);
     audioHandler?.updatePlayback(isPlaying: true, position: initialPos, duration: Duration.zero);
+    if (kIsWeb) {
+      updateWebMediaMetadata(resolvedSong.trackName, resolvedSong.artistName, resolvedSong.artworkUrl);
+      updateWebMediaPlayback(true, initialPos.inMilliseconds / 1000.0, 0);
+    }
     notifyListeners();
 
     try {
-      await _audio.stop();
+      if (!kIsWeb) {
+        await _audio.stop();
+      }
       final src = resolvedSong.streamUrl;
       if (!kIsWeb && !src.startsWith('http') && File(src).existsSync()) {
         await _audio.play(DeviceFileSource(src), position: startAt);
@@ -213,6 +250,9 @@ class PlayerService extends ChangeNotifier {
     await _audio.seek(target);
     positionNotifier.value = target;
     audioHandler?.updatePlayback(isPlaying: isPlaying, position: target, duration: duration);
+    if (kIsWeb) {
+      updateWebMediaPlayback(isPlaying, target.inMilliseconds / 1000.0, duration.inMilliseconds / 1000.0);
+    }
   }
 
   Future<void> seekBySeconds(int seconds) async {

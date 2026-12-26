@@ -82,6 +82,112 @@
     <div class="aura-ring"></div>
   </div>
   <script>
+    (function () {
+      function ensureAudioSession() {
+        try {
+          if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+            navigator.audioSession.type = 'playback';
+          }
+        } catch (_) {}
+      }
+
+      function patchAudioEl(el) {
+        if (!el || el.dataset && el.dataset.auraPatched) return;
+        try {
+          el.playsInline = true;
+          el.setAttribute('playsinline', '');
+          el.setAttribute('webkit-playsinline', '');
+          el.setAttribute('x-webkit-airplay', 'allow');
+          el.preload = 'auto';
+          if (el.dataset) el.dataset.auraPatched = '1';
+        } catch (_) {}
+      }
+
+      ensureAudioSession();
+      ['touchstart', 'pointerdown', 'click'].forEach(function (ev) {
+        window.addEventListener(ev, ensureAudioSession, { passive: true });
+      });
+
+      var obs = new MutationObserver(function (mutations) {
+        for (var i = 0; i < mutations.length; i++) {
+          var nodes = mutations[i].addedNodes;
+          for (var j = 0; j < nodes.length; j++) {
+            var n = nodes[j];
+            if (n.tagName === 'AUDIO') patchAudioEl(n);
+            if (n.querySelectorAll) {
+              n.querySelectorAll('audio').forEach(patchAudioEl);
+            }
+          }
+        }
+      });
+      if (document.documentElement) {
+        obs.observe(document.documentElement, { childList: true, subtree: true });
+      }
+
+      function bindMediaHandlers() {
+        if (!('mediaSession' in navigator)) return;
+        var ms = navigator.mediaSession;
+        var map = {
+          play: function () { if (window.__auraOnPlay) window.__auraOnPlay(); },
+          pause: function () { if (window.__auraOnPause) window.__auraOnPause(); },
+          nexttrack: function () { if (window.__auraOnNext) window.__auraOnNext(); },
+          previoustrack: function () { if (window.__auraOnPrev) window.__auraOnPrev(); },
+          seekbackward: function (d) {
+            if (window.__auraOnSeek && window.__auraLastPos != null) {
+              window.__auraOnSeek(Math.max(0, window.__auraLastPos - (d && d.seekOffset || 10)));
+            }
+          },
+          seekforward: function (d) {
+            if (window.__auraOnSeek && window.__auraLastPos != null) {
+              window.__auraOnSeek(window.__auraLastPos + (d && d.seekOffset || 10));
+            }
+          },
+          seekto: function (d) {
+            if (window.__auraOnSeek && d && typeof d.seekTime === 'number') {
+              window.__auraOnSeek(d.seekTime);
+            }
+          }
+        };
+        Object.keys(map).forEach(function (action) {
+          try { ms.setActionHandler(action, map[action]); } catch (_) {}
+        });
+      }
+
+      window.AuraMediaBridge = {
+        updateMetadata: function (title, artist, artwork) {
+          ensureAudioSession();
+          document.querySelectorAll('audio').forEach(patchAudioEl);
+          if (!('mediaSession' in navigator)) return;
+          try {
+            navigator.mediaSession.metadata = new MediaMetadata({
+              title: title || 'AURA Music',
+              artist: artist || 'AURA',
+              album: 'AURA Music',
+              artwork: artwork
+                ? [{ src: artwork, sizes: '512x512', type: 'image/jpeg' }]
+                : [{ src: 'icons/Icon-512.png', sizes: '512x512', type: 'image/png' }]
+            });
+            bindMediaHandlers();
+          } catch (_) {}
+        },
+        updatePlayback: function (isPlaying, posSec, durSec) {
+          ensureAudioSession();
+          window.__auraLastPos = posSec || 0;
+          if (!('mediaSession' in navigator)) return;
+          try {
+            navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+            if (durSec > 0 && navigator.mediaSession.setPositionState) {
+              navigator.mediaSession.setPositionState({
+                duration: durSec,
+                playbackRate: 1.0,
+                position: Math.min(Math.max(0, posSec || 0), durSec)
+              });
+            }
+          } catch (_) {}
+        }
+      };
+    })();
+
     window.addEventListener('flutter-first-frame', function () {
       var s = document.getElementById('aura-splash');
       if (s) {

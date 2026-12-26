@@ -1,0 +1,11 @@
+void initWebMediaSession({
+  required void Function() onPlay,
+  required void Function() onPause,
+  required void Function() onNext,
+  required void Function() onPrev,
+  required void Function(double seconds) onSeek,
+}) {}
+
+void updateWebMediaMetadata(String title, String artist, String artworkUrl) {}
+
+void updateWebMediaPlayback(bool isPlaying, double positionSec, double durationSec) {}
