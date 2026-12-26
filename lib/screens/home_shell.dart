@@ -1430,99 +1430,199 @@ class _HomeShellState extends State<HomeShell> {
     final textCol = AuraColors.text(context);
     final subCol = AuraColors.subtext(context);
     final cardCol = AuraColors.card(context);
+    final accentCol = AuraColors.accent(context);
+    final borderCol = AuraColors.border(context);
+
+    Widget sectionHeader(String title) => Padding(
+          padding: const EdgeInsets.fromLTRB(6, 18, 6, 8),
+          child: Text(
+            title,
+            style: TextStyle(
+              color: subCol,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.2,
+            ),
+          ),
+        );
+
+    Widget groupedCard(List<Widget> children) => Container(
+          decoration: BoxDecoration(
+            color: cardCol,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: borderCol),
+          ),
+          child: Column(
+            children: [
+              for (int i = 0; i < children.length; i++) ...[
+                children[i],
+                if (i < children.length - 1) Divider(height: 1, indent: 56, color: borderCol),
+              ],
+            ],
+          ),
+        );
+
+    Widget statPill(String count, String label) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              color: AuraColors.bg(context).withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: borderCol),
+            ),
+            child: Column(
+              children: [
+                Text(count, style: TextStyle(color: accentCol, fontSize: 16, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 2),
+                Text(label, style: TextStyle(color: subCol, fontSize: 11, fontWeight: FontWeight.w500)),
+              ],
+            ),
+          ),
+        );
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       children: [
-        const Text('Settings',
-            style: TextStyle(color: AuraColors.accentOrange, fontSize: 30, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 16),
-        Card(
-          color: cardCol,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: AuraColors.accentOrange.withValues(alpha: 0.4)),
-          ),
-          child: ListTile(
-            leading: CircleAvatar(
-              backgroundColor: AuraColors.accentOrange,
-              child: Text(_username.isNotEmpty ? _username[0].toUpperCase() : 'A',
-                  style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        Text('Settings', style: TextStyle(color: accentCol, fontSize: 30, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 14),
+
+        // Profile Hero Card
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                accentCol.withValues(alpha: isDark ? 0.16 : 0.10),
+                cardCol,
+              ],
             ),
-            title: Text(_username, style: TextStyle(color: textCol, fontWeight: FontWeight.bold)),
-            subtitle: Text('Tap to edit profile name', style: TextStyle(color: subCol)),
-            trailing: const Icon(Icons.edit_rounded, color: AuraColors.accentOrange),
-            onTap: () async {
-              final ctrl = TextEditingController(text: _username);
-              await showDialog(
-                context: context,
-                builder: (_) => AlertDialog(
-                  backgroundColor: cardCol,
-                  title: Text('Edit Profile Name', style: TextStyle(color: textCol)),
-                  content: TextField(controller: ctrl, style: TextStyle(color: textCol)),
-                  actions: [
-                    TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-                    FilledButton(
-                      onPressed: () async {
-                        final newName = ctrl.text.trim();
-                        if (newName.isNotEmpty) {
-                          _username = newName;
-                          await _syncToCloud(showSuccess: true);
-                        }
-                        if (mounted) {
-                          setState(() {});
-                          Navigator.pop(context);
-                        }
-                      },
-                      child: const Text('Save'),
+            border: Border.all(color: accentCol.withValues(alpha: 0.45)),
+          ),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(2.5),
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(colors: [AuraColors.accentOrange, AuraColors.accentAmber]),
                     ),
-                  ],
-                ),
-              );
-            },
+                    child: CircleAvatar(
+                      radius: 26,
+                      backgroundColor: cardCol,
+                      child: Text(
+                        _username.isNotEmpty ? _username[0].toUpperCase() : 'A',
+                        style: TextStyle(color: accentCol, fontSize: 22, fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(_username, style: TextStyle(color: textCol, fontSize: 18, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 2),
+                        Text(
+                          widget.supabase.userEmail ?? 'Signed In',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: subCol, fontSize: 12.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton.filledTonal(
+                    tooltip: 'Edit Profile Name',
+                    onPressed: () async {
+                      final ctrl = TextEditingController(text: _username);
+                      await showDialog(
+                        context: context,
+                        builder: (_) => AlertDialog(
+                          backgroundColor: cardCol,
+                          title: Text('Edit Profile Name', style: TextStyle(color: textCol)),
+                          content: TextField(controller: ctrl, style: TextStyle(color: textCol)),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+                            FilledButton(
+                              onPressed: () async {
+                                final newName = ctrl.text.trim();
+                                if (newName.isNotEmpty) {
+                                  _username = newName;
+                                  await _syncToCloud(showSuccess: true);
+                                }
+                                if (mounted) {
+                                  setState(() {});
+                                  Navigator.pop(context);
+                                }
+                              },
+                              child: const Text('Save'),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                    icon: Icon(Icons.edit_rounded, color: accentCol, size: 18),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  statPill('${_playlists.length}', 'Playlists'),
+                  const SizedBox(width: 8),
+                  statPill('${_favorites.length}', 'Favorites'),
+                  const SizedBox(width: 8),
+                  statPill('${widget.downloader.downloadedTracks.length}', 'Offline'),
+                ],
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 14),
-        Card(
-          color: cardCol,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: AuraColors.border(context)),
-          ),
-          child: ListTile(
-            leading: const Icon(Icons.cloud_done_rounded, color: AuraColors.accentOrange),
-            title: Text(
-              widget.supabase.userEmail ?? 'Signed In',
-              style: TextStyle(color: textCol, fontWeight: FontWeight.w600),
-            ),
+
+        sectionHeader('ACCOUNT & CLOUD SYNC'),
+        groupedCard([
+          ListTile(
+            leading: Icon(Icons.cloud_done_rounded, color: accentCol),
+            title: Text('Cloud Library Sync', style: TextStyle(color: textCol, fontWeight: FontWeight.w600)),
             subtitle: Text(
-              widget.supabase.isSyncing ? 'Syncing playlists...' : 'Backend Cloud Sync Active • Tap to Refresh',
+              widget.supabase.isSyncing
+                  ? 'Syncing with Supabase...'
+                  : (widget.supabase.lastSyncStatus ?? 'Active • Tap to refresh now'),
               style: TextStyle(color: subCol, fontSize: 12),
             ),
+            trailing: Icon(Icons.refresh_rounded, color: accentCol),
             onTap: () => _syncFromCloud(showFeedback: true),
-            trailing: TextButton(
-              onPressed: () async {
-                await widget.supabase.signOut();
-              },
-              child: const Text('Sign Out', style: TextStyle(color: Color(0xFFFF6B6B))),
-            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          color: cardCol,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: AuraColors.border(context)),
+          ListTile(
+            leading: Icon(Icons.ios_share_rounded, color: accentCol),
+            title: Text('Export Playlists Backup', style: TextStyle(color: textCol, fontWeight: FontWeight.w600)),
+            subtitle: Text('Share or copy all playlists as code', style: TextStyle(color: subCol, fontSize: 12)),
+            trailing: Icon(Icons.chevron_right_rounded, color: subCol),
+            onTap: _playlists.isEmpty
+                ? () => _showMsg('No playlists to export yet.')
+                : () => _exportPlaylists(_playlists, label: 'All Playlists'),
           ),
-          child: SwitchListTile(
-            secondary: Icon(
-              isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
-              color: AuraColors.accentOrange,
-            ),
+          ListTile(
+            leading: const Icon(Icons.logout_rounded, color: Color(0xFFFF6B6B)),
+            title: const Text('Sign Out', style: TextStyle(color: Color(0xFFFF6B6B), fontWeight: FontWeight.w700)),
+            subtitle: Text('Switch or sign in to another account', style: TextStyle(color: subCol, fontSize: 12)),
+            onTap: () async => await widget.supabase.signOut(),
+          ),
+        ]),
+
+        sectionHeader('APPEARANCE & AUDIO'),
+        groupedCard([
+          SwitchListTile(
+            secondary: Icon(isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded, color: accentCol),
             title: Text('Dark Mode', style: TextStyle(color: textCol, fontWeight: FontWeight.w600)),
             subtitle: Text(
-              isDark ? 'Obsidian Dark Theme Active' : 'Clean Light Theme Active',
+              isDark ? 'Obsidian Dark • #76EE00 Neon Lime' : 'Clean Light Mode Active',
               style: TextStyle(color: subCol, fontSize: 12),
             ),
             value: isDark,
@@ -1532,59 +1632,41 @@ class _HomeShellState extends State<HomeShell> {
               await widget.storage.saveIsDarkMode(val);
             },
           ),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          color: cardCol,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: AuraColors.border(context)),
-          ),
-          child: ListTile(
-            leading: const Icon(Icons.high_quality_rounded, color: AuraColors.accentOrange),
-            title: Text('Audio Quality', style: TextStyle(color: textCol)),
-            subtitle: Text('HD 320 kbps Extreme Quality', style: TextStyle(color: subCol)),
-          ),
-        ),
-        Card(
-          color: cardCol,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: AuraColors.border(context)),
-          ),
-          child: ListTile(
-            leading: const Icon(Icons.storage_rounded, color: AuraColors.accentOrange),
-            title: Text('Storage & Data', style: TextStyle(color: textCol)),
-            subtitle: Text(
-              'Backend Cloud Database (Account Playlists & Favorites saved in Supabase)',
-              style: TextStyle(color: subCol),
+          ListTile(
+            leading: Icon(Icons.high_quality_rounded, color: accentCol),
+            title: Text('Streaming & Download Quality', style: TextStyle(color: textCol, fontWeight: FontWeight.w600)),
+            subtitle: Text('HD 320 kbps Extreme Quality', style: TextStyle(color: subCol, fontSize: 12)),
+            trailing: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: accentCol.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text('320 KBPS', style: TextStyle(color: accentCol, fontSize: 10, fontWeight: FontWeight.w800)),
             ),
           ),
-        ),
-        Card(
-          color: cardCol,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: AuraColors.border(context)),
+          ListTile(
+            leading: Icon(Icons.phone_in_talk_rounded, color: accentCol),
+            title: Text('Background & Call Auto-Resume', style: TextStyle(color: textCol, fontWeight: FontWeight.w600)),
+            subtitle: Text('Lock-screen controls & auto-next active', style: TextStyle(color: subCol, fontSize: 12)),
+            trailing: Icon(Icons.check_circle_rounded, color: accentCol, size: 20),
           ),
-          child: ListTile(
-            leading: const Icon(Icons.person_rounded, color: AuraColors.accentOrange),
-            title: Text('Made by Aryan Patel', style: TextStyle(color: textCol, fontWeight: FontWeight.bold)),
-            subtitle: Text('AURA Music • Developer', style: TextStyle(color: subCol)),
+        ]),
+
+        sectionHeader('ABOUT AURA'),
+        groupedCard([
+          ListTile(
+            leading: Icon(Icons.person_rounded, color: accentCol),
+            title: Text('Made by Aryan Patel', style: TextStyle(color: textCol, fontWeight: FontWeight.w700)),
+            subtitle: Text('AURA Music • Creator & Developer', style: TextStyle(color: subCol, fontSize: 12)),
           ),
-        ),
-        Card(
-          color: cardCol,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: AuraColors.border(context)),
+          ListTile(
+            leading: Icon(Icons.devices_rounded, color: accentCol),
+            title: Text('Cross-Platform Edition', style: TextStyle(color: textCol, fontWeight: FontWeight.w600)),
+            subtitle: Text('iPhone • Android • Web • Windows', style: TextStyle(color: subCol, fontSize: 12)),
+            trailing: Text('v2.0', style: TextStyle(color: subCol, fontWeight: FontWeight.w700)),
           ),
-          child: ListTile(
-            leading: const Icon(Icons.devices_rounded, color: AuraColors.accentOrange),
-            title: Text('Platform Support', style: TextStyle(color: textCol)),
-            subtitle: Text('Android • iOS (Apple) • Windows • Web', style: TextStyle(color: subCol)),
-          ),
-        ),
+        ]),
       ],
     );
   }
