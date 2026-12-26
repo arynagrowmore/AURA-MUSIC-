@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -606,21 +607,33 @@ class _HomeShellState extends State<HomeShell> {
           ),
           bottomNavigationBar: isWide
               ? null
-              : NavigationBar(
-                  backgroundColor: AuraColors.card(context),
-                  selectedIndex: _tabIndex,
-                  onDestinationSelected: (i) {
-                    setState(() => _tabIndex = i);
-                    if (i == 2 || i == 3) _syncFromCloud();
-                  },
-                  indicatorColor: AuraColors.accentOrange.withValues(alpha: 0.18),
-                  destinations: const [
-                    NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Home'),
-                    NavigationDestination(icon: Icon(Icons.search_rounded), label: 'Search'),
-                    NavigationDestination(icon: Icon(Icons.queue_music_rounded), label: 'Library'),
-                    NavigationDestination(icon: Icon(Icons.favorite_rounded), label: 'Favorites'),
-                    NavigationDestination(icon: Icon(Icons.settings_rounded), label: 'Settings'),
-                  ],
+              : ClipRect(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: AuraColors.card(context).withValues(alpha: 0.78),
+                        border: Border(top: BorderSide(color: AuraColors.border(context))),
+                      ),
+                      child: NavigationBar(
+                        backgroundColor: Colors.transparent,
+                        elevation: 0,
+                        selectedIndex: _tabIndex,
+                        onDestinationSelected: (i) {
+                          setState(() => _tabIndex = i);
+                          if (i == 2 || i == 3) _syncFromCloud();
+                        },
+                        indicatorColor: AuraColors.accentOrange.withValues(alpha: 0.2),
+                        destinations: const [
+                          NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Home'),
+                          NavigationDestination(icon: Icon(Icons.search_rounded), label: 'Search'),
+                          NavigationDestination(icon: Icon(Icons.queue_music_rounded), label: 'Library'),
+                          NavigationDestination(icon: Icon(Icons.favorite_rounded), label: 'Favorites'),
+                          NavigationDestination(icon: Icon(Icons.settings_rounded), label: 'Settings'),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
         );
       },
@@ -656,23 +669,45 @@ class _HomeShellState extends State<HomeShell> {
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: 2,
                               )),
-                          Text('Hey $_username • Pure sound, your vibe',
-                              style: const TextStyle(color: AuraColors.textSecondary, fontSize: 12)),
+                          Text(
+                            '${_greeting()} $_username',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: AuraColors.subtext(context), fontSize: 12.5, fontWeight: FontWeight.w500),
+                          ),
                         ],
                       ),
                     ),
+                    IconButton(
+                      tooltip: 'Search',
+                      onPressed: () => setState(() => _tabIndex = 1),
+                      style: IconButton.styleFrom(backgroundColor: AuraColors.card(context)),
+                      icon: Icon(Icons.search_rounded, color: AuraColors.text(context), size: 20),
+                    ),
+                    const SizedBox(width: 8),
                     InkWell(
                       onTap: () => setState(() => _tabIndex = 4),
                       borderRadius: BorderRadius.circular(22),
-                      child: CircleAvatar(
-                        radius: 20,
-                        backgroundColor: AuraColors.glassWhite,
-                        child: Text(_username.isNotEmpty ? _username[0].toUpperCase() : 'A',
-                            style: const TextStyle(color: AuraColors.accentOrange, fontWeight: FontWeight.bold)),
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(colors: [AuraColors.accentOrange, AuraColors.accentAmber]),
+                        ),
+                        child: CircleAvatar(
+                          radius: 18,
+                          backgroundColor: AuraColors.card(context),
+                          child: Text(_username.isNotEmpty ? _username[0].toUpperCase() : 'A',
+                              style: const TextStyle(color: AuraColors.accentOrange, fontWeight: FontWeight.bold)),
+                        ),
                       ),
                     ),
                   ],
                 ),
+                if ((_recentSongs.isNotEmpty ? _recentSongs : _homeSongs).length >= 2) ...[
+                  const SizedBox(height: 16),
+                  _buildQuickPlayGrid(_recentSongs.isNotEmpty ? _recentSongs : _homeSongs),
+                ],
                 if (hero != null) ...[
                   const SizedBox(height: 18),
                   Container(
@@ -1627,86 +1662,179 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  String _greeting() {
+    final h = DateTime.now().hour;
+    if (h < 12) return 'Good Morning,';
+    if (h < 17) return 'Good Afternoon,';
+    return 'Good Evening,';
+  }
+
+  Widget _buildQuickPlayGrid(List<Song> source) {
+    final items = source.take(4).toList();
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: items.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        childAspectRatio: 3.1,
+      ),
+      itemBuilder: (_, i) {
+        final s = items[i];
+        final active = widget.player.currentSong?.trackId == s.trackId;
+        return InkWell(
+          onTap: () => _playSong(s, source),
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              color: active
+                  ? AuraColors.accentOrange.withValues(alpha: 0.18)
+                  : AuraColors.card(context).withValues(alpha: 0.9),
+              border: Border.all(
+                color: active ? AuraColors.accentOrange : AuraColors.border(context),
+              ),
+            ),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: const BorderRadius.horizontal(left: Radius.circular(11)),
+                  child: s.artworkUrl.isNotEmpty
+                      ? CachedNetworkImage(
+                          imageUrl: s.artworkUrl.replaceAll('500x500', '150x150'),
+                          width: 48,
+                          height: double.infinity,
+                          fit: BoxFit.cover,
+                        )
+                      : Container(width: 48, color: AuraColors.surfaceElevated),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    s.trackName,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: active ? AuraColors.accentOrange : AuraColors.text(context),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildMiniPlayer(Song song) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: AuraColors.surfaceElevated,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AuraColors.glassBorder),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.35),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: _openFullPlayer,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              child: Row(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          child: Container(
+            decoration: BoxDecoration(
+              color: AuraColors.surfaceElevated.withValues(alpha: 0.80),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AuraColors.accentOrange.withValues(alpha: 0.35)),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: _openFullPlayer,
+              child: Column(
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: song.artworkUrl.isNotEmpty
-                        ? CachedNetworkImage(
-                            imageUrl: song.artworkUrl.replaceAll('500x500', '150x150'),
-                            width: 44,
-                            height: 44,
-                            fit: BoxFit.cover,
-                          )
-                        : Container(width: 44, height: 44, color: AuraColors.surfaceCard),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    child: Row(
                       children: [
-                        Text(song.trackName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14)),
-                        Text(song.artistName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: AuraColors.textSecondary, fontSize: 12)),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: song.artworkUrl.isNotEmpty
+                              ? CachedNetworkImage(
+                                  imageUrl: song.artworkUrl.replaceAll('500x500', '150x150'),
+                                  width: 44,
+                                  height: 44,
+                                  fit: BoxFit.cover,
+                                )
+                              : Container(width: 44, height: 44, color: AuraColors.surfaceCard),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(song.trackName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
+                              Text(song.artistName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: AuraColors.textSecondary, fontSize: 12)),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => _toggleFav(song),
+                          icon: Icon(
+                            _isFav(song) ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                            color: _isFav(song) ? AuraColors.accentOrange : Colors.white70,
+                            size: 21,
+                          ),
+                        ),
+                        CircleAvatar(
+                          radius: 18,
+                          backgroundColor: AuraColors.accentOrange,
+                          child: IconButton(
+                            padding: EdgeInsets.zero,
+                            onPressed: widget.player.togglePlayPause,
+                            icon: Icon(
+                              widget.player.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                              color: Colors.black,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: widget.player.next,
+                          icon: const Icon(Icons.skip_next_rounded, color: Colors.white),
+                        ),
                       ],
                     ),
                   ),
-                  IconButton(
-                    onPressed: () => _toggleFav(song),
-                    icon: Icon(
-                      _isFav(song) ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                      color: _isFav(song) ? AuraColors.accentOrange : Colors.white,
-                    ),
-                  ),
-                  CircleAvatar(
-                    radius: 19,
-                    backgroundColor: AuraColors.accentOrange,
-                    child: IconButton(
-                      padding: EdgeInsets.zero,
-                      onPressed: widget.player.togglePlayPause,
-                      icon: Icon(
-                        widget.player.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                        color: Colors.black,
-                      ),
-                    ),
+                  ValueListenableBuilder<Duration>(
+                    valueListenable: widget.player.positionNotifier,
+                    builder: (_, pos, __) {
+                      final durMs = widget.player.duration.inMilliseconds.toDouble().clamp(1.0, double.infinity);
+                      final pct = (pos.inMilliseconds / durMs).clamp(0.0, 1.0);
+                      return LinearProgressIndicator(
+                        value: pct,
+                        minHeight: 2.5,
+                        color: AuraColors.accentOrange,
+                        backgroundColor: Colors.white12,
+                      );
+                    },
                   ),
                 ],
               ),
             ),
-            ValueListenableBuilder<Duration>(
-              valueListenable: widget.player.positionNotifier,
-              builder: (_, pos, __) {
-                final durMs = widget.player.duration.inMilliseconds.toDouble().clamp(1.0, double.infinity);
-                final pct = (pos.inMilliseconds / durMs).clamp(0.0, 1.0);
-                return LinearProgressIndicator(
-                  value: pct,
-                  minHeight: 2.5,
-                  color: AuraColors.accentOrange,
-                  backgroundColor: Colors.white12,
-                );
-              },
-            ),
-          ],
+          ),
         ),
       ),
     );

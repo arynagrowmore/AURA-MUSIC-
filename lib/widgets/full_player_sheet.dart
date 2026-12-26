@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
@@ -68,28 +69,57 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
         final dlStatus = widget.downloader.statusMap[song.trackId] ?? TrackDownloadStatus.idle;
         final fav = widget.isFavorite(song);
 
-        return Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                AuraColors.accentAmber.withValues(alpha: 0.22),
-                AuraColors.accentOrange.withValues(alpha: 0.08),
-                AuraColors.bgDeep,
-                AuraColors.bgDeep,
-              ],
-            ),
-          ),
-          child: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 540),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                  child: Column(
-                    children: [
-                      Row(
+        return ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (song.artworkUrl.isNotEmpty)
+                Positioned.fill(
+                  child: CachedNetworkImage(
+                    imageUrl: song.artworkUrl,
+                    fit: BoxFit.cover,
+                    errorWidget: (_, __, ___) => Container(color: AuraColors.bgDeep),
+                  ),
+                ),
+              Positioned.fill(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 52, sigmaY: 52),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          AuraColors.bgDeep.withValues(alpha: 0.68),
+                          AuraColors.bgDeep.withValues(alpha: 0.88),
+                          AuraColors.bgDeep.withValues(alpha: 0.98),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              SafeArea(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 540),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+                      child: Column(
+                        children: [
+                          Center(
+                            child: Container(
+                              width: 40,
+                              height: 4,
+                              margin: const EdgeInsets.only(bottom: 10),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.28),
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                          ),
+                          Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           IconButton(
@@ -401,6 +431,8 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                 ),
               ),
             ),
+              ),
+            ],
           ),
         );
       },
