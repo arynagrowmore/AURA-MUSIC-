@@ -838,7 +838,10 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Widget _buildHomeTab() {
-    return CustomScrollView(
+    return RefreshIndicator(
+      color: AuraColors.accentOrange,
+      onRefresh: () => _fetchHome(_homeQuery),
+      child: CustomScrollView(
       cacheExtent: 600,
       physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       slivers: [
@@ -1033,6 +1036,7 @@ class _HomeShellState extends State<HomeShell> {
             ),
           ),
       ],
+    ),
     );
   }
 
@@ -2276,26 +2280,38 @@ class _HomeShellState extends State<HomeShell> {
       ),
     );
 
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.10),
-            blurRadius: 16,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: kIsWeb
-            ? miniContent
-            : BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                child: miniContent,
-              ),
+    return GestureDetector(
+      onHorizontalDragEnd: (details) {
+        final v = details.primaryVelocity ?? 0;
+        if (v < -220) {
+          HapticFeedback.mediumImpact();
+          widget.player.next();
+        } else if (v > 220) {
+          HapticFeedback.mediumImpact();
+          widget.player.previous();
+        }
+      },
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.10),
+              blurRadius: 16,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: kIsWeb
+              ? miniContent
+              : BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                  child: miniContent,
+                ),
+        ),
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/song.dart';
 import '../services/downloader_service.dart';
@@ -146,6 +147,43 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                           ),
                           Row(
                             children: [
+                              InkWell(
+                                borderRadius: BorderRadius.circular(14),
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  const rates = [0.85, 1.0, 1.25, 1.5];
+                                  final curIdx = rates.indexOf(widget.player.playbackRate);
+                                  final nextRate = rates[(curIdx + 1) % rates.length];
+                                  widget.player.setPlaybackRate(nextRate);
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                  decoration: BoxDecoration(
+                                    color: widget.player.playbackRate != 1.0
+                                        ? AuraColors.accentOrange.withValues(alpha: 0.22)
+                                        : AuraColors.surfaceCard,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: widget.player.playbackRate != 1.0
+                                          ? AuraColors.accentOrange
+                                          : Colors.transparent,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    widget.player.playbackRate == 0.85
+                                        ? 'Lo-Fi'
+                                        : '${widget.player.playbackRate}x',
+                                    style: TextStyle(
+                                      color: widget.player.playbackRate != 1.0
+                                          ? AuraColors.accentOrange
+                                          : Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
                               IconButton(
                                 onPressed: () => _showSleepDialog(context),
                                 style: IconButton.styleFrom(

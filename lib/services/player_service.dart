@@ -22,6 +22,7 @@ class PlayerService extends ChangeNotifier {
   bool isPlaying = false;
   bool isShuffle = false;
   bool isRadioEnabled = true;
+  double playbackRate = 1.0;
   AuraRepeatMode repeatMode = AuraRepeatMode.all;
 
   final ValueNotifier<Duration> positionNotifier = ValueNotifier(Duration.zero);
@@ -219,6 +220,9 @@ class PlayerService extends ChangeNotifier {
       } else {
         await _audio.play(UrlSource(MusicApi.ensure320KbpsUrl(src)), position: startAt);
       }
+      if (playbackRate != 1.0) {
+        await _audio.setPlaybackRate(playbackRate);
+      }
     } catch (_) {
       if (seq == _playSeq) {
         isPlaying = false;
@@ -309,6 +313,14 @@ class PlayerService extends ChangeNotifier {
     } catch (_) {
       return false;
     }
+  }
+
+  Future<void> setPlaybackRate(double rate) async {
+    playbackRate = rate;
+    try {
+      await _audio.setPlaybackRate(rate);
+    } catch (_) {}
+    notifyListeners();
   }
 
   void toggleRadio() {
