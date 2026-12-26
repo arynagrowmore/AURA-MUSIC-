@@ -309,6 +309,38 @@ class PlayerService extends ChangeNotifier {
     }
   }
 
+  void addToQueue(Song song, {bool playNext = false}) {
+    final resolved = _downloader.resolveOfflineSong(song);
+    if (currentSong == null) {
+      play(resolved, playlist: [resolved], forceRestart: true);
+      return;
+    }
+    if (queue.isEmpty) {
+      queue = [currentSong!, resolved];
+      notifyListeners();
+      return;
+    }
+    final currId = currentSong?.trackId;
+    if (resolved.trackId != currId) {
+      queue.removeWhere((s) => s.trackId == resolved.trackId);
+    }
+    if (playNext) {
+      final currIdx = queue.indexWhere((s) => s.trackId == currId);
+      final insertIdx = currIdx >= 0 ? (currIdx + 1).clamp(0, queue.length) : queue.length;
+      queue.insert(insertIdx, resolved);
+    } else {
+      queue.add(resolved);
+    }
+    notifyListeners();
+  }
+
+  void removeFromQueueAt(int index) {
+    if (index < 0 || index >= queue.length) return;
+    if (queue[index].trackId == currentSong?.trackId) return;
+    queue.removeAt(index);
+    notifyListeners();
+  }
+
   void toggleShuffle() {
     isShuffle = !isShuffle;
     notifyListeners();

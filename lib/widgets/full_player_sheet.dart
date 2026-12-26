@@ -318,6 +318,12 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                           ),
                           const SizedBox(width: 8),
                           _actionPill(
+                            icon: Icons.queue_music_rounded,
+                            label: 'Queue (${widget.player.queue.length})',
+                            onTap: () => _showQueueSheet(context),
+                          ),
+                          const SizedBox(width: 8),
+                          _actionPill(
                             icon: dlStatus == TrackDownloadStatus.downloaded
                                 ? Icons.check_circle_rounded
                                 : Icons.download_rounded,
@@ -325,7 +331,7 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                                 ? 'Saved'
                                 : dlStatus == TrackDownloadStatus.downloading
                                     ? 'Saving...'
-                                    : 'Save MP3',
+                                    : 'Save',
                             active: dlStatus == TrackDownloadStatus.downloaded,
                             onTap: () => widget.downloader.downloadSingle(song),
                           ),
@@ -474,6 +480,94 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  void _showQueueSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AuraColors.surfaceCard,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => ListenableBuilder(
+        listenable: widget.player,
+        builder: (ctx, _) {
+          final q = widget.player.queue;
+          final currId = widget.player.currentSong?.trackId;
+          return SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 12),
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('Up Next Queue (${q.length})',
+                          style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                      const Text('Tap to play', style: TextStyle(color: AuraColors.textSecondary, fontSize: 12)),
+                    ],
+                  ),
+                ),
+                Flexible(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: q.length,
+                    itemBuilder: (_, i) {
+                      final s = q[i];
+                      final isCurr = s.trackId == currId;
+                      return ListTile(
+                        leading: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: s.artworkUrl.isNotEmpty
+                              ? CachedNetworkImage(
+                                  imageUrl: s.artworkUrl.replaceAll('500x500', '150x150'),
+                                  width: 44,
+                                  height: 44,
+                                  fit: BoxFit.cover,
+                                )
+                              : Container(width: 44, height: 44, color: AuraColors.surfaceElevated),
+                        ),
+                        title: Text(
+                          s.trackName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: isCurr ? AuraColors.accentOrange : Colors.white,
+                            fontWeight: isCurr ? FontWeight.bold : FontWeight.w500,
+                          ),
+                        ),
+                        subtitle: Text(
+                          s.artistName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: AuraColors.textSecondary, fontSize: 12),
+                        ),
+                        trailing: isCurr
+                            ? const Icon(Icons.graphic_eq_rounded, color: AuraColors.accentOrange)
+                            : IconButton(
+                                icon: const Icon(Icons.close_rounded, color: Colors.white54, size: 18),
+                                onPressed: () => widget.player.removeFromQueueAt(i),
+                              ),
+                        onTap: () {
+                          widget.player.play(s, playlist: q, forceRestart: true);
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

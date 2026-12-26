@@ -334,9 +334,75 @@ class _HomeShellState extends State<HomeShell> {
     }
     final jsonStr = jsonEncode(list.map((p) => p.toJson()).toList());
     final code = 'AURA_PLAYLISTS_V1:${base64Encode(utf8.encode(jsonStr))}';
-    await Clipboard.setData(ClipboardData(text: code));
-    _showMsg('Copied $label code! Sharing...');
-    await Share.share(code, subject: 'AURA $label');
+    try {
+      await Clipboard.setData(ClipboardData(text: code));
+    } catch (_) {}
+    if (!mounted) return;
+    await showDialog(
+      context: context,
+      builder: (ctx) {
+        final textCol = AuraColors.text(ctx);
+        final subCol = AuraColors.subtext(ctx);
+        final cardCol = AuraColors.card(ctx);
+        final accentCol = AuraColors.accent(ctx);
+        return AlertDialog(
+          backgroundColor: cardCol,
+          title: Text('Export $label', style: TextStyle(color: textCol, fontWeight: FontWeight.bold)),
+          content: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Code copied! Share or paste this code in Import Playlist on any device.',
+                  style: TextStyle(color: subCol, fontSize: 12.5),
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  constraints: const BoxConstraints(maxHeight: 110),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AuraColors.bg(ctx),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AuraColors.border(ctx)),
+                  ),
+                  child: SingleChildScrollView(
+                    child: SelectableText(
+                      code,
+                      style: TextStyle(color: accentCol, fontSize: 11, fontFamily: 'monospace'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            OutlinedButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: code));
+                _showMsg('Copied $label code!');
+              },
+              icon: const Icon(Icons.copy_rounded, size: 17),
+              label: const Text('Copy'),
+            ),
+            FilledButton.icon(
+              onPressed: () async {
+                try {
+                  await Share.share(code, subject: 'AURA $label');
+                } catch (_) {
+                  await Clipboard.setData(ClipboardData(text: code));
+                  _showMsg('Copied $label code!');
+                }
+              },
+              icon: const Icon(Icons.share_rounded, size: 17),
+              label: const Text('Share'),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   Future<void> _showImportPlaylistDialog() async {
@@ -358,10 +424,16 @@ class _HomeShellState extends State<HomeShell> {
                 children: [
                   OutlinedButton.icon(
                     onPressed: () async {
-                      final data = await Clipboard.getData(Clipboard.kTextPlain);
-                      if (data?.text != null) {
-                        ctrl.text = data!.text!;
-                        setDlgState(() => err = null);
+                      try {
+                        final data = await Clipboard.getData(Clipboard.kTextPlain);
+                        if (data?.text != null && data!.text!.trim().isNotEmpty) {
+                          ctrl.text = data.text!;
+                          setDlgState(() => err = null);
+                        } else {
+                          setDlgState(() => err = 'Clipboard is empty. Paste code in the box below.');
+                        }
+                      } catch (_) {
+                        setDlgState(() => err = 'Tap inside the box below & paste your code.');
                       }
                     },
                     icon: const Icon(Icons.content_paste_rounded, size: 18),
@@ -849,6 +921,10 @@ class _HomeShellState extends State<HomeShell> {
                   onFavoriteTap: () => _toggleFav(song),
                   onDownloadTap: () => _downloadSingleWithFeedback(song),
                   onAddToPlaylistTap: () => _showAddToPlaylistDialog(song),
+                  onAddToQueueTap: () {
+                    widget.player.addToQueue(song);
+                    _showMsg('Added "${song.trackName}" to Queue');
+                  },
                 );
               },
             ),
@@ -968,6 +1044,10 @@ class _HomeShellState extends State<HomeShell> {
                 onFavoriteTap: () => _toggleFav(song),
                 onDownloadTap: () => _downloadSingleWithFeedback(song, subFolder: openCol.title),
                 onAddToPlaylistTap: () => _showAddToPlaylistDialog(song),
+                  onAddToQueueTap: () {
+                    widget.player.addToQueue(song);
+                    _showMsg('Added "${song.trackName}" to Queue');
+                  },
               ),
             ),
         ],
@@ -1081,6 +1161,10 @@ class _HomeShellState extends State<HomeShell> {
               onFavoriteTap: () => _toggleFav(song),
               onDownloadTap: () => _downloadSingleWithFeedback(song),
               onAddToPlaylistTap: () => _showAddToPlaylistDialog(song),
+                  onAddToQueueTap: () {
+                    widget.player.addToQueue(song);
+                    _showMsg('Added "${song.trackName}" to Queue');
+                  },
             ),
           ),
           if (_searchSongs.isNotEmpty)
@@ -1419,6 +1503,10 @@ class _HomeShellState extends State<HomeShell> {
             onFavoriteTap: () => _toggleFav(song),
             onDownloadTap: () => widget.downloader.downloadSingle(song, subFolder: 'Favorites'),
             onAddToPlaylistTap: () => _showAddToPlaylistDialog(song),
+                  onAddToQueueTap: () {
+                    widget.player.addToQueue(song);
+                    _showMsg('Added "${song.trackName}" to Queue');
+                  },
           ),
         ),
       ],
@@ -1602,11 +1690,18 @@ class _HomeShellState extends State<HomeShell> {
           ListTile(
             leading: Icon(Icons.ios_share_rounded, color: accentCol),
             title: Text('Export Playlists Backup', style: TextStyle(color: textCol, fontWeight: FontWeight.w600)),
-            subtitle: Text('Share or copy all playlists as code', style: TextStyle(color: subCol, fontSize: 12)),
+            subtitle: Text('Copy or share all playlists as backup code', style: TextStyle(color: subCol, fontSize: 12)),
             trailing: Icon(Icons.chevron_right_rounded, color: subCol),
             onTap: _playlists.isEmpty
                 ? () => _showMsg('No playlists to export yet.')
                 : () => _exportPlaylists(_playlists, label: 'All Playlists'),
+          ),
+          ListTile(
+            leading: Icon(Icons.file_download_rounded, color: accentCol),
+            title: Text('Import Playlist', style: TextStyle(color: textCol, fontWeight: FontWeight.w600)),
+            subtitle: Text('Restore or add playlists from backup code', style: TextStyle(color: subCol, fontSize: 12)),
+            trailing: Icon(Icons.chevron_right_rounded, color: subCol),
+            onTap: _showImportPlaylistDialog,
           ),
           ListTile(
             leading: const Icon(Icons.logout_rounded, color: Color(0xFFFF6B6B)),

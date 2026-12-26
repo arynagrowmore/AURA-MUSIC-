@@ -13,6 +13,7 @@ class SongTile extends StatelessWidget {
   final VoidCallback onFavoriteTap;
   final VoidCallback? onDownloadTap;
   final VoidCallback? onAddToPlaylistTap;
+  final VoidCallback? onAddToQueueTap;
   final VoidCallback? onRemoveTap;
   final VoidCallback? onShareTap;
 
@@ -26,6 +27,7 @@ class SongTile extends StatelessWidget {
     this.downloadStatus = TrackDownloadStatus.idle,
     this.onDownloadTap,
     this.onAddToPlaylistTap,
+    this.onAddToQueueTap,
     this.onRemoveTap,
     this.onShareTap,
   });
@@ -140,8 +142,16 @@ class SongTile extends StatelessWidget {
                       Icon(Icons.download_rounded, color: primaryText.withValues(alpha: 0.8)),
                   },
                 ),
+              if (onAddToQueueTap != null)
+                IconButton(
+                  tooltip: 'Add to Queue',
+                  iconSize: 21,
+                  onPressed: onAddToQueueTap,
+                  icon: Icon(Icons.queue_play_next_rounded, color: primaryText.withValues(alpha: 0.8)),
+                ),
               if (onAddToPlaylistTap != null)
                 IconButton(
+                  tooltip: 'Add to Playlist',
                   iconSize: 22,
                   onPressed: onAddToPlaylistTap,
                   icon: Icon(Icons.playlist_add_rounded, color: primaryText.withValues(alpha: 0.8)),
