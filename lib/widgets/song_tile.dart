@@ -35,28 +35,30 @@ class SongTile extends StatelessWidget {
     final isDark = AuraColors.isDark(context);
     final primaryText = AuraColors.text(context);
     final secondaryText = AuraColors.subtext(context);
+    final accentCol = AuraColors.accent(context);
 
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 5),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        gradient: LinearGradient(
-          colors: isPlayingNow
-              ? [
-                  AuraColors.accentOrange.withValues(alpha: isDark ? 0.22 : 0.14),
-                  AuraColors.accentAmber.withValues(alpha: 0.06),
-                  AuraColors.card(context),
-                ]
-              : [
-                  AuraColors.elevated(context).withValues(alpha: isDark ? 0.72 : 1.0),
-                  AuraColors.card(context),
-                ],
+    return RepaintBoundary(
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 5),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          gradient: LinearGradient(
+            colors: isPlayingNow
+                ? [
+                    accentCol.withValues(alpha: isDark ? 0.22 : 0.12),
+                    AuraColors.accentAmber.withValues(alpha: isDark ? 0.06 : 0.04),
+                    AuraColors.card(context),
+                  ]
+                : [
+                    AuraColors.elevated(context).withValues(alpha: isDark ? 0.72 : 1.0),
+                    AuraColors.card(context),
+                  ],
+          ),
+          border: Border.all(
+            color: isPlayingNow ? accentCol : AuraColors.border(context),
+            width: isPlayingNow ? 1.3 : 1,
+          ),
         ),
-        border: Border.all(
-          color: isPlayingNow ? AuraColors.accentOrange : AuraColors.border(context),
-          width: isPlayingNow ? 1.3 : 1,
-        ),
-      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
@@ -105,7 +107,7 @@ class SongTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: isPlayingNow ? AuraColors.accentOrange : primaryText,
+                        color: isPlayingNow ? accentCol : primaryText,
                         fontWeight: FontWeight.w600,
                         fontSize: 15,
                       ),
@@ -161,12 +163,13 @@ class SongTile extends StatelessWidget {
                 onPressed: onFavoriteTap,
                 icon: Icon(
                   isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                  color: isFavorite ? AuraColors.accentOrange : primaryText.withValues(alpha: 0.75),
+                  color: isFavorite ? accentCol : primaryText.withValues(alpha: 0.75),
                 ),
               ),
             ],
           ),
         ),
+      ),
       ),
     );
   }

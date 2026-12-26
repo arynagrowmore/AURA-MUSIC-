@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ui';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -277,8 +278,8 @@ class _HomeShellState extends State<HomeShell> {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(msg),
-        backgroundColor: AuraColors.surfaceElevated,
+        content: Text(msg, style: TextStyle(color: AuraColors.text(context))),
+        backgroundColor: AuraColors.elevated(context),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
       ),
@@ -439,20 +440,20 @@ class _HomeShellState extends State<HomeShell> {
     await showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: AuraColors.surfaceCard,
-        title: const Text('Create Playlist', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        backgroundColor: AuraColors.card(context),
+        title: Text('Create Playlist', style: TextStyle(color: AuraColors.text(context), fontWeight: FontWeight.bold)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: nameCtrl,
-              style: const TextStyle(color: Colors.white),
+              style: TextStyle(color: AuraColors.text(context)),
               decoration: const InputDecoration(labelText: 'Playlist Name'),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: descCtrl,
-              style: const TextStyle(color: Colors.white),
+              style: TextStyle(color: AuraColors.text(context)),
               decoration: const InputDecoration(labelText: 'Description (optional)'),
             ),
           ],
@@ -488,17 +489,17 @@ class _HomeShellState extends State<HomeShell> {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: AuraColors.surfaceCard,
+        backgroundColor: AuraColors.card(context),
         title: Text('Add "${song.trackName}"',
-            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white)),
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AuraColors.text(context))),
         content: SizedBox(
           width: 340,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: const Icon(Icons.add_circle_outline_rounded, color: AuraColors.accentOrange),
-                title: const Text('Create New Playlist', style: TextStyle(color: AuraColors.accentOrange)),
+                leading: Icon(Icons.add_circle_outline_rounded, color: AuraColors.accent(context)),
+                title: Text('Create New Playlist', style: TextStyle(color: AuraColors.accent(context), fontWeight: FontWeight.w600)),
                 onTap: () {
                   Navigator.pop(context);
                   _showCreatePlaylistDialog(pendingSong: song);
@@ -512,10 +513,10 @@ class _HomeShellState extends State<HomeShell> {
                     children: _playlists
                         .map(
                           (pl) => ListTile(
-                            leading: const Icon(Icons.queue_music_rounded, color: Colors.white70),
-                            title: Text(pl.name, style: const TextStyle(color: Colors.white)),
+                            leading: Icon(Icons.queue_music_rounded, color: AuraColors.subtext(context)),
+                            title: Text(pl.name, style: TextStyle(color: AuraColors.text(context))),
                             subtitle: Text('${pl.songs.length} songs',
-                                style: const TextStyle(color: AuraColors.textSecondary, fontSize: 12)),
+                                style: TextStyle(color: AuraColors.subtext(context), fontSize: 12)),
                             onTap: () async {
                               if (!pl.songs.any((x) => x.trackId == song.trackId)) {
                                 _playlists = _playlists
@@ -576,8 +577,8 @@ class _HomeShellState extends State<HomeShell> {
                     indicatorColor: AuraColors.accentOrange.withValues(alpha: 0.2),
                     selectedIconTheme: const IconThemeData(color: AuraColors.accentOrange),
                     selectedLabelTextStyle: const TextStyle(color: AuraColors.accentOrange, fontSize: 12),
-                    unselectedIconTheme: const IconThemeData(color: AuraColors.textSecondary),
-                    unselectedLabelTextStyle: const TextStyle(color: AuraColors.textSecondary, fontSize: 12),
+                    unselectedIconTheme: IconThemeData(color: AuraColors.subtext(context)),
+                    unselectedLabelTextStyle: TextStyle(color: AuraColors.subtext(context), fontSize: 12),
                     leading: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       child: ClipRRect(
@@ -607,12 +608,10 @@ class _HomeShellState extends State<HomeShell> {
           ),
           bottomNavigationBar: isWide
               ? null
-              : ClipRect(
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                    child: Container(
+              : kIsWeb
+                  ? Container(
                       decoration: BoxDecoration(
-                        color: AuraColors.card(context).withValues(alpha: 0.78),
+                        color: AuraColors.card(context),
                         border: Border(top: BorderSide(color: AuraColors.border(context))),
                       ),
                       child: NavigationBar(
@@ -623,7 +622,7 @@ class _HomeShellState extends State<HomeShell> {
                           setState(() => _tabIndex = i);
                           if (i == 2 || i == 3) _syncFromCloud();
                         },
-                        indicatorColor: AuraColors.accentOrange.withValues(alpha: 0.2),
+                        indicatorColor: AuraColors.accent(context).withValues(alpha: 0.16),
                         destinations: const [
                           NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Home'),
                           NavigationDestination(icon: Icon(Icons.search_rounded), label: 'Search'),
@@ -632,9 +631,35 @@ class _HomeShellState extends State<HomeShell> {
                           NavigationDestination(icon: Icon(Icons.settings_rounded), label: 'Settings'),
                         ],
                       ),
+                    )
+                  : ClipRect(
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: AuraColors.card(context).withValues(alpha: 0.78),
+                            border: Border(top: BorderSide(color: AuraColors.border(context))),
+                          ),
+                          child: NavigationBar(
+                            backgroundColor: Colors.transparent,
+                            elevation: 0,
+                            selectedIndex: _tabIndex,
+                            onDestinationSelected: (i) {
+                              setState(() => _tabIndex = i);
+                              if (i == 2 || i == 3) _syncFromCloud();
+                            },
+                            indicatorColor: AuraColors.accent(context).withValues(alpha: 0.18),
+                            destinations: const [
+                              NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Home'),
+                              NavigationDestination(icon: Icon(Icons.search_rounded), label: 'Search'),
+                              NavigationDestination(icon: Icon(Icons.queue_music_rounded), label: 'Library'),
+                              NavigationDestination(icon: Icon(Icons.favorite_rounded), label: 'Favorites'),
+                              NavigationDestination(icon: Icon(Icons.settings_rounded), label: 'Settings'),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
         );
       },
     );
@@ -643,6 +668,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget _buildHomeTab() {
     final hero = _homeSongs.firstOrNull;
     return CustomScrollView(
+      cacheExtent: 600,
       physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       slivers: [
         SliverPadding(
@@ -662,9 +688,9 @@ class _HomeShellState extends State<HomeShell> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('AURA',
+                          Text('AURA',
                               style: TextStyle(
-                                color: AuraColors.accentOrange,
+                                color: AuraColors.accent(context),
                                 fontSize: 28,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: 2,
@@ -777,8 +803,8 @@ class _HomeShellState extends State<HomeShell> {
                   ),
                 ],
                 const SizedBox(height: 20),
-                const Text('Popular Artists',
-                    style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                Text('Popular Artists',
+                    style: TextStyle(color: AuraColors.text(context), fontSize: 18, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 10),
                 SizedBox(
                   height: 40,
@@ -794,10 +820,11 @@ class _HomeShellState extends State<HomeShell> {
                         label: Text(artist),
                         selected: active,
                         selectedColor: AuraColors.accentOrange,
-                        backgroundColor: AuraColors.glassWhite,
+                        backgroundColor: AuraColors.card(context),
+                        side: BorderSide(color: active ? AuraColors.accentOrange : AuraColors.border(context)),
                         labelStyle: TextStyle(
-                          color: active ? Colors.black : Colors.white,
-                          fontWeight: active ? FontWeight.bold : FontWeight.normal,
+                          color: active ? Colors.black : AuraColors.text(context),
+                          fontWeight: active ? FontWeight.bold : FontWeight.w500,
                         ),
                         onSelected: (_) {
                           setState(() => _activeArtist = artist);
@@ -813,7 +840,7 @@ class _HomeShellState extends State<HomeShell> {
                   children: [
                     Text(
                       _activeArtist == 'All' ? 'Top Tracks: Mix' : 'Top Tracks: $_activeArtist',
-                      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: AuraColors.text(context), fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                     if (_homeSongs.isNotEmpty)
                       OutlinedButton.icon(
@@ -1174,7 +1201,7 @@ class _HomeShellState extends State<HomeShell> {
             children: [
               IconButton(
                 onPressed: () => setState(() => _selectedPlaylistId = null),
-                icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                icon: Icon(Icons.arrow_back_rounded, color: AuraColors.text(context)),
               ),
               Expanded(
                 child: Text(selected.name,
@@ -1374,18 +1401,18 @@ class _HomeShellState extends State<HomeShell> {
             ),
           ..._playlists.map(
             (pl) => Card(
-              color: AuraColors.surfaceCard,
+              color: AuraColors.card(context),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: const BorderSide(color: AuraColors.glassBorder),
+                side: BorderSide(color: AuraColors.border(context)),
               ),
               child: ListTile(
                 onTap: () => setState(() => _selectedPlaylistId = pl.id),
-                leading: const Icon(Icons.queue_music_rounded, color: AuraColors.accentOrange, size: 32),
-                title: Text(pl.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                subtitle: Text('${pl.songs.length} songs', style: const TextStyle(color: AuraColors.textSecondary)),
+                leading: Icon(Icons.queue_music_rounded, color: AuraColors.accent(context), size: 32),
+                title: Text(pl.name, style: TextStyle(color: AuraColors.text(context), fontWeight: FontWeight.bold)),
+                subtitle: Text('${pl.songs.length} songs', style: TextStyle(color: AuraColors.subtext(context))),
                 trailing: IconButton(
-                  icon: const Icon(Icons.folder_zip_rounded, color: AuraColors.accentOrange),
+                  icon: Icon(Icons.folder_zip_rounded, color: AuraColors.accent(context)),
                   onPressed: pl.songs.isEmpty ? null : () => widget.downloader.downloadAllAsZip(pl.songs, pl.name),
                 ),
               ),
@@ -1400,9 +1427,9 @@ class _HomeShellState extends State<HomeShell> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text('Favorite Songs',
-            style: TextStyle(color: AuraColors.accentOrange, fontSize: 30, fontWeight: FontWeight.bold)),
-        Text('${_favorites.length} loved tracks', style: const TextStyle(color: AuraColors.textSecondary)),
+        Text('Favorite Songs',
+            style: TextStyle(color: AuraColors.accent(context), fontSize: 30, fontWeight: FontWeight.bold)),
+        Text('${_favorites.length} loved tracks', style: TextStyle(color: AuraColors.subtext(context))),
         const SizedBox(height: 14),
         if (_favorites.isNotEmpty)
           Row(
@@ -1733,109 +1760,117 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Widget _buildMiniPlayer(Song song) {
+    final isDark = AuraColors.isDark(context);
+    final textCol = AuraColors.text(context);
+    final subCol = AuraColors.subtext(context);
+    final accentCol = AuraColors.accent(context);
+    final miniContent = Container(
+      decoration: BoxDecoration(
+        color: AuraColors.elevated(context).withValues(alpha: kIsWeb ? 0.96 : (isDark ? 0.80 : 0.92)),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: accentCol.withValues(alpha: isDark ? 0.35 : 0.45)),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: _openFullPlayer,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: song.artworkUrl.isNotEmpty
+                        ? CachedNetworkImage(
+                            imageUrl: song.artworkUrl.replaceAll('500x500', '150x150'),
+                            width: 44,
+                            height: 44,
+                            fit: BoxFit.cover,
+                          )
+                        : Container(width: 44, height: 44, color: AuraColors.card(context)),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(song.trackName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: textCol, fontWeight: FontWeight.w700, fontSize: 14)),
+                        Text(song.artistName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: subCol, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => _toggleFav(song),
+                    icon: Icon(
+                      _isFav(song) ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                      color: _isFav(song) ? accentCol : subCol,
+                      size: 21,
+                    ),
+                  ),
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: AuraColors.accentOrange,
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      onPressed: widget.player.togglePlayPause,
+                      icon: Icon(
+                        widget.player.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                        color: Colors.black,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: widget.player.next,
+                    icon: Icon(Icons.skip_next_rounded, color: textCol),
+                  ),
+                ],
+              ),
+            ),
+            ValueListenableBuilder<Duration>(
+              valueListenable: widget.player.positionNotifier,
+              builder: (_, pos, __) {
+                final durMs = widget.player.duration.inMilliseconds.toDouble().clamp(1.0, double.infinity);
+                final pct = (pos.inMilliseconds / durMs).clamp(0.0, 1.0);
+                return LinearProgressIndicator(
+                  value: pct,
+                  minHeight: 2.5,
+                  color: accentCol,
+                  backgroundColor: AuraColors.border(context),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
+            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.10),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: Container(
-            decoration: BoxDecoration(
-              color: AuraColors.surfaceElevated.withValues(alpha: 0.80),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AuraColors.accentOrange.withValues(alpha: 0.35)),
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(18),
-              onTap: _openFullPlayer,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    child: Row(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: song.artworkUrl.isNotEmpty
-                              ? CachedNetworkImage(
-                                  imageUrl: song.artworkUrl.replaceAll('500x500', '150x150'),
-                                  width: 44,
-                                  height: 44,
-                                  fit: BoxFit.cover,
-                                )
-                              : Container(width: 44, height: 44, color: AuraColors.surfaceCard),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(song.trackName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
-                              Text(song.artistName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: AuraColors.textSecondary, fontSize: 12)),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => _toggleFav(song),
-                          icon: Icon(
-                            _isFav(song) ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                            color: _isFav(song) ? AuraColors.accentOrange : Colors.white70,
-                            size: 21,
-                          ),
-                        ),
-                        CircleAvatar(
-                          radius: 18,
-                          backgroundColor: AuraColors.accentOrange,
-                          child: IconButton(
-                            padding: EdgeInsets.zero,
-                            onPressed: widget.player.togglePlayPause,
-                            icon: Icon(
-                              widget.player.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                              color: Colors.black,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: widget.player.next,
-                          icon: const Icon(Icons.skip_next_rounded, color: Colors.white),
-                        ),
-                      ],
-                    ),
-                  ),
-                  ValueListenableBuilder<Duration>(
-                    valueListenable: widget.player.positionNotifier,
-                    builder: (_, pos, __) {
-                      final durMs = widget.player.duration.inMilliseconds.toDouble().clamp(1.0, double.infinity);
-                      final pct = (pos.inMilliseconds / durMs).clamp(0.0, 1.0);
-                      return LinearProgressIndicator(
-                        value: pct,
-                        minHeight: 2.5,
-                        color: AuraColors.accentOrange,
-                        backgroundColor: Colors.white12,
-                      );
-                    },
-                  ),
-                ],
+        child: kIsWeb
+            ? miniContent
+            : BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                child: miniContent,
               ),
-            ),
-          ),
-        ),
       ),
     );
   }

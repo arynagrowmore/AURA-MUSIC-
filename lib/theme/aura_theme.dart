@@ -25,6 +25,7 @@ class AuraColors {
   static Color border(BuildContext context) => isDark(context) ? glassBorder : lightBorder;
   static Color text(BuildContext context) => isDark(context) ? textPrimary : lightText;
   static Color subtext(BuildContext context) => isDark(context) ? textSecondary : lightSubtext;
+  static Color accent(BuildContext context) => isDark(context) ? accentOrange : const Color(0xFF2D8A00);
 }
 
 ThemeData buildAuraTheme() {
@@ -53,11 +54,11 @@ ThemeData buildAuraLightTheme() {
     scaffoldBackgroundColor: AuraColors.lightBg,
     useMaterial3: true,
     colorScheme: const ColorScheme.light(
-      primary: AuraColors.accentOrange,
-      secondary: AuraColors.accentAmber,
+      primary: Color(0xFF2D8A00),
+      secondary: AuraColors.accentOrange,
       surface: AuraColors.lightCard,
       onPrimary: Colors.white,
-      onSecondary: Colors.white,
+      onSecondary: Colors.black,
       onSurface: AuraColors.lightText,
     ),
     appBarTheme: const AppBarTheme(

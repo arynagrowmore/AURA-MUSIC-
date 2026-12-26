@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../services/supabase_service.dart';
 import '../theme/aura_theme.dart';
@@ -97,39 +98,41 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
       body: Stack(
         children: [
           // Animated Ambient Mesh Glow Orbs
-          AnimatedBuilder(
-            animation: _animCtrl,
-            builder: (_, __) {
-              final t = _animCtrl.value;
-              return Stack(
-                children: [
-                  Positioned(
-                    top: -120 + (t * 40),
-                    left: -80 + (t * 30),
-                    child: _glowOrb(
-                      340,
-                      AuraColors.accentOrange.withValues(alpha: isDark ? 0.36 : 0.18),
+          RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _animCtrl,
+              builder: (_, __) {
+                final t = _animCtrl.value;
+                return Stack(
+                  children: [
+                    Positioned(
+                      top: -120 + (t * 40),
+                      left: -80 + (t * 30),
+                      child: _glowOrb(
+                        340,
+                        AuraColors.accentOrange.withValues(alpha: isDark ? 0.36 : 0.18),
+                      ),
                     ),
-                  ),
-                  Positioned(
-                    bottom: -130 + ((1 - t) * 40),
-                    right: -90 + ((1 - t) * 35),
-                    child: _glowOrb(
-                      320,
-                      AuraColors.accentAmber.withValues(alpha: isDark ? 0.28 : 0.14),
+                    Positioned(
+                      bottom: -130 + ((1 - t) * 40),
+                      right: -90 + ((1 - t) * 35),
+                      child: _glowOrb(
+                        320,
+                        AuraColors.accentAmber.withValues(alpha: isDark ? 0.28 : 0.14),
+                      ),
                     ),
-                  ),
-                  Positioned(
-                    top: MediaQuery.sizeOf(context).height * 0.38,
-                    right: -110 + (t * 25),
-                    child: _glowOrb(
-                      220,
-                      const Color(0xFFFF2E63).withValues(alpha: isDark ? 0.14 : 0.08),
+                    Positioned(
+                      top: MediaQuery.sizeOf(context).height * 0.38,
+                      right: -110 + (t * 25),
+                      child: _glowOrb(
+                        220,
+                        const Color(0xFFFF2E63).withValues(alpha: isDark ? 0.14 : 0.08),
+                      ),
                     ),
-                  ),
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
           ),
 
           SafeArea(
@@ -328,15 +331,32 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(26.5),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: AuraColors.card(context).withValues(alpha: isDark ? 0.82 : 0.94),
-              borderRadius: BorderRadius.circular(26.5),
-            ),
-            child: AnimatedSize(
+        child: kIsWeb
+            ? Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: AuraColors.card(context).withValues(alpha: isDark ? 0.92 : 0.98),
+                  borderRadius: BorderRadius.circular(26.5),
+                ),
+                child: _buildAuthFormContent(context, textCol, subCol),
+              )
+            : BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                child: Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: AuraColors.card(context).withValues(alpha: isDark ? 0.82 : 0.94),
+                    borderRadius: BorderRadius.circular(26.5),
+                  ),
+                  child: _buildAuthFormContent(context, textCol, subCol),
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _buildAuthFormContent(BuildContext context, Color textCol, Color subCol) {
+    return AnimatedSize(
               duration: const Duration(milliseconds: 240),
               curve: Curves.easeOutCubic,
               child: Column(
@@ -497,11 +517,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                   ),
                 ],
               ),
-            ),
-          ),
-        ),
-      ),
-    );
+            );
   }
 
   Widget _buildCreditBadge() {
