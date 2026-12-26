@@ -74,6 +74,8 @@ class SongTile extends StatelessWidget {
                             imageUrl: song.artworkUrl.replaceAll('500x500', '150x150'),
                             width: 54,
                             height: 54,
+                            memCacheWidth: 160,
+                            memCacheHeight: 160,
                             fit: BoxFit.cover,
                             fadeInDuration: const Duration(milliseconds: 120),
                             placeholder: (_, __) => _placeholderArt(),

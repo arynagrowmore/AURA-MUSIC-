@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+import 'package:audio_session/audio_session.dart' as audio_sess;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import '../models/song.dart';
@@ -19,7 +20,7 @@ class PlayerService extends ChangeNotifier {
   Song? currentSong;
   bool isPlaying = false;
   bool isShuffle = false;
-  AuraRepeatMode repeatMode = AuraRepeatMode.all; // Auto-loop queue by default so music never stops
+  AuraRepeatMode repeatMode = AuraRepeatMode.all;
 
   final ValueNotifier<Duration> positionNotifier = ValueNotifier(Duration.zero);
   final ValueNotifier<Duration> durationNotifier = ValueNotifier(Duration.zero);
@@ -30,6 +31,9 @@ class PlayerService extends ChangeNotifier {
   int sleepRemainingSec = 0;
   Timer? _sleepTimer;
   bool _isTransitioning = false;
+  bool _wasPlayingBeforeCall = false;
+  StreamSubscription<audio_sess.AudioInterruptionEvent>? _interruptionSub;
+  StreamSubscription<void>? _becomingNoisySub;
 
   PlayerService(this._downloader, {this.audioHandler}) {
     _configureAudioSession();
@@ -47,6 +51,9 @@ class PlayerService extends ChangeNotifier {
         audioHandler?.updatePlayback(isPlaying: isPlaying, position: position, duration: duration);
         notifyListeners();
       }
+      if (state == PlayerState.completed && !_isTransitioning) {
+        _handleTrackComplete();
+      }
     });
     _audio.onPositionChanged.listen((pos) {
       positionNotifier.value = pos;
@@ -60,6 +67,29 @@ class PlayerService extends ChangeNotifier {
 
   Future<void> _configureAudioSession() async {
     try {
+      if (!kIsWeb) {
+        final session = await audio_sess.AudioSession.instance;
+        await session.configure(const audio_sess.AudioSessionConfiguration.music());
+        _interruptionSub = session.interruptionEventStream.listen((event) async {
+          if (event.begin) {
+            if (isPlaying) {
+              _wasPlayingBeforeCall = true;
+              await _audio.pause();
+            }
+          } else {
+            if (_wasPlayingBeforeCall &&
+                (event.type == audio_sess.AudioInterruptionType.pause ||
+                    event.type == audio_sess.AudioInterruptionType.unknown)) {
+              _wasPlayingBeforeCall = false;
+              await _audio.resume();
+            }
+          }
+        });
+        _becomingNoisySub = session.becomingNoisyEventStream.listen((_) async {
+          if (isPlaying) await _audio.pause();
+        });
+      }
+
       await AudioPlayer.global.setAudioContext(
         AudioContext(
           iOS: AudioContextIOS(
@@ -90,12 +120,17 @@ class PlayerService extends ChangeNotifier {
     queue = resolvedList;
 
     final isMidTrack = duration > Duration.zero && position < (duration - const Duration(seconds: 2));
-    if (!forceRestart && currentSong?.trackId == resolvedSong.trackId && !isPlaying && position > Duration.zero && isMidTrack) {
+    if (!forceRestart &&
+        currentSong?.trackId == resolvedSong.trackId &&
+        !isPlaying &&
+        position > Duration.zero &&
+        isMidTrack) {
       await _audio.resume();
       return;
     }
 
     _isTransitioning = true;
+    _wasPlayingBeforeCall = false;
     currentSong = resolvedSong;
     positionNotifier.value = Duration.zero;
     durationNotifier.value = Duration.zero;
@@ -122,6 +157,7 @@ class PlayerService extends ChangeNotifier {
 
   Future<void> togglePlayPause() async {
     if (isPlaying) {
+      _wasPlayingBeforeCall = false;
       await _audio.pause();
     } else {
       await _audio.resume();
@@ -223,6 +259,8 @@ class PlayerService extends ChangeNotifier {
   @override
   void dispose() {
     _sleepTimer?.cancel();
+    _interruptionSub?.cancel();
+    _becomingNoisySub?.cancel();
     positionNotifier.dispose();
     durationNotifier.dispose();
     _audio.dispose();

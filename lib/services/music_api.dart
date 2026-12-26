@@ -1,10 +1,25 @@
 import 'dart:convert';
 import 'package:dart_des/dart_des.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../models/song.dart';
 
 class MusicApi {
   static const _baseUrl = 'https://www.jiosaavn.com/api.php';
+
+  static Future<http.Response> _safeGet(Uri uri) async {
+    if (!kIsWeb) {
+      return http.get(uri, headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+      }).timeout(const Duration(seconds: 15));
+    }
+    try {
+      final direct = await http.get(uri).timeout(const Duration(seconds: 6));
+      if (direct.statusCode == 200) return direct;
+    } catch (_) {}
+    final proxied = Uri.parse('https://api.allorigins.win/raw?url=${Uri.encodeComponent(uri.toString())}');
+    return http.get(proxied).timeout(const Duration(seconds: 15));
+  }
 
   static String ensure320KbpsUrl(String url) {
     if (url.isEmpty) return '';
@@ -58,9 +73,7 @@ class MusicApi {
       'cc': 'in',
     });
 
-    final response = await http.get(uri, headers: {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
-    }).timeout(const Duration(seconds: 15));
+    final response = await _safeGet(uri);
 
     if (response.statusCode != 200) {
       throw Exception('HTTP ${response.statusCode}');
@@ -125,9 +138,7 @@ class MusicApi {
         'p': '1',
         'cc': 'in',
       });
-      final res = await http.get(uri, headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
-      }).timeout(const Duration(seconds: 12));
+      final res = await _safeGet(uri);
       if (res.statusCode != 200) return [];
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       final results = data['results'] as List<dynamic>? ?? [];
@@ -194,9 +205,7 @@ class MusicApi {
                 'cc': 'in',
               },
       );
-      final res = await http.get(uri, headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
-      }).timeout(const Duration(seconds: 15));
+      final res = await _safeGet(uri);
       if (res.statusCode != 200) return [];
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       final songs = data['songs'] as List<dynamic>? ?? [];
@@ -214,7 +223,7 @@ class MusicApi {
         '_format': 'json',
         'cc': 'in',
       });
-      final response = await http.get(uri).timeout(const Duration(seconds: 10));
+      final response = await _safeGet(uri);
       if (response.statusCode != 200) return 'Lyrics not available.';
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       final raw = (data['lyrics'] ?? data['snippet'])?.toString() ?? '';

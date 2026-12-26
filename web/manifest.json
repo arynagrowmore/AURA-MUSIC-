@@ -1,11 +1,11 @@
 {
-    "name": "aura_music",
-    "short_name": "aura_music",
+    "name": "AURA Music",
+    "short_name": "AURA",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#06070A",
+    "theme_color": "#FF4D15",
+    "description": "AURA Music - Stream, Playlists, Lyrics & Cloud Sync",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
