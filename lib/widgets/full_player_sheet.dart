@@ -135,7 +135,7 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                               border: Border.all(color: AuraColors.accentOrange.withValues(alpha: 0.45)),
                             ),
                             child: const Text(
-                              'AURA • HD 320 KBPS',
+                              'AURA • MADE BY ARYAN PATEL',
                               style: TextStyle(
                                 color: AuraColors.accentOrange,
                                 fontSize: 10,
@@ -507,13 +507,26 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                   decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+                  padding: const EdgeInsets.fromLTRB(20, 14, 16, 8),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text('Up Next Queue (${q.length})',
                           style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                      const Text('Tap to play', style: TextStyle(color: AuraColors.textSecondary, fontSize: 12)),
+                      FilterChip(
+                        label: Text(
+                          widget.player.isRadioEnabled ? 'Smart Radio ON' : 'Radio OFF',
+                          style: TextStyle(
+                            color: widget.player.isRadioEnabled ? Colors.black : Colors.white70,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        selected: widget.player.isRadioEnabled,
+                        selectedColor: AuraColors.accentOrange,
+                        backgroundColor: AuraColors.surfaceElevated,
+                        onSelected: (_) => widget.player.toggleRadio(),
+                      ),
                     ],
                   ),
                 ),

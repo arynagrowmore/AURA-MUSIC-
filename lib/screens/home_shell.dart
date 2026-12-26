@@ -127,6 +127,69 @@ class _HomeShellState extends State<HomeShell> {
       _fetchHome('Latest Hindi Hits 2025'),
       _syncFromCloud(showFeedback: false),
     ]);
+    if (kIsWeb) {
+      _checkSharedPlaylistLink();
+    }
+  }
+
+  Future<void> _checkSharedPlaylistLink() async {
+    try {
+      final plParam = Uri.base.queryParameters['pl'];
+      if (plParam == null || plParam.isEmpty || !mounted) return;
+      final normalized = base64Url.normalize(plParam);
+      final jsonStr = utf8.decode(base64Url.decode(normalized));
+      final decoded = jsonDecode(jsonStr);
+      final shared = <Playlist>[];
+      if (decoded is List) {
+        for (final item in decoded) {
+          if (item is Map) shared.add(Playlist.fromJson(Map<String, dynamic>.from(item)));
+        }
+      } else if (decoded is Map) {
+        shared.add(Playlist.fromJson(Map<String, dynamic>.from(decoded)));
+      }
+      if (shared.isEmpty || !mounted) return;
+      final first = shared.first;
+      await showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AuraColors.card(ctx),
+          title: Text('Shared Playlist: ${first.name}',
+              style: TextStyle(color: AuraColors.text(ctx), fontWeight: FontWeight.bold)),
+          content: Text(
+            '${shared.length} playlist(s) • ${first.songs.length} songs shared via AURA Link',
+            style: TextStyle(color: AuraColors.subtext(ctx)),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            if (first.songs.isNotEmpty)
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _playSong(first.songs.first, first.songs);
+                },
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const Text('Play Now'),
+              ),
+            FilledButton.icon(
+              onPressed: () async {
+                final existingIds = _playlists.map((p) => p.id).toSet();
+                for (final pl in shared) {
+                  if (!existingIds.contains(pl.id)) {
+                    _playlists = [pl, ..._playlists];
+                    existingIds.add(pl.id);
+                  }
+                }
+                if (mounted) setState(() => _tabIndex = 2);
+                await _syncToCloud(showSuccess: true);
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              icon: const Icon(Icons.bookmark_add_rounded),
+              label: const Text('Save'),
+            ),
+          ],
+        ),
+      );
+    } catch (_) {}
   }
 
   Future<void> _syncFromCloud({bool showFeedback = false}) async {
@@ -286,7 +349,7 @@ class _HomeShellState extends State<HomeShell> {
     await _syncToCloud();
   }
 
-  Future<void> _playSong(Song s, List<Song> list, {bool recordRecent = false}) async {
+  Future<void> _playSong(Song s, List<Song> list, {bool recordRecent = true}) async {
     await widget.player.play(s, playlist: list);
     if (recordRecent) {
       _recentSongs = [s, ..._recentSongs.where((r) => r.trackId != s.trackId)].take(15).toList();
@@ -334,8 +397,9 @@ class _HomeShellState extends State<HomeShell> {
     }
     final jsonStr = jsonEncode(list.map((p) => p.toJson()).toList());
     final code = 'AURA_PLAYLISTS_V1:${base64Encode(utf8.encode(jsonStr))}';
+    final shareLink = 'https://aura-music-aryan.vercel.app/?pl=${base64Url.encode(utf8.encode(jsonStr))}';
     try {
-      await Clipboard.setData(ClipboardData(text: code));
+      await Clipboard.setData(ClipboardData(text: shareLink));
     } catch (_) {}
     if (!mounted) return;
     await showDialog(
@@ -347,7 +411,7 @@ class _HomeShellState extends State<HomeShell> {
         final accentCol = AuraColors.accent(ctx);
         return AlertDialog(
           backgroundColor: cardCol,
-          title: Text('Export $label', style: TextStyle(color: textCol, fontWeight: FontWeight.bold)),
+          title: Text('Share $label', style: TextStyle(color: textCol, fontWeight: FontWeight.bold)),
           content: SizedBox(
             width: 360,
             child: Column(
@@ -355,12 +419,12 @@ class _HomeShellState extends State<HomeShell> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Code copied! Share or paste this code in Import Playlist on any device.',
+                  'Shareable link copied! Anyone can open this link to play & save your playlist.',
                   style: TextStyle(color: subCol, fontSize: 12.5),
                 ),
                 const SizedBox(height: 10),
                 Container(
-                  constraints: const BoxConstraints(maxHeight: 110),
+                  constraints: const BoxConstraints(maxHeight: 90),
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: AuraColors.bg(ctx),
@@ -369,7 +433,7 @@ class _HomeShellState extends State<HomeShell> {
                   ),
                   child: SingleChildScrollView(
                     child: SelectableText(
-                      code,
+                      shareLink,
                       style: TextStyle(color: accentCol, fontSize: 11, fontFamily: 'monospace'),
                     ),
                   ),
@@ -382,18 +446,26 @@ class _HomeShellState extends State<HomeShell> {
             OutlinedButton.icon(
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: code));
-                _showMsg('Copied $label code!');
+                _showMsg('Copied backup code!');
               },
-              icon: const Icon(Icons.copy_rounded, size: 17),
-              label: const Text('Copy'),
+              icon: const Icon(Icons.code_rounded, size: 17),
+              label: const Text('Code'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: shareLink));
+                _showMsg('Copied share link!');
+              },
+              icon: const Icon(Icons.link_rounded, size: 17),
+              label: const Text('Copy Link'),
             ),
             FilledButton.icon(
               onPressed: () async {
                 try {
-                  await Share.share(code, subject: 'AURA $label');
+                  await Share.share(shareLink, subject: 'AURA $label');
                 } catch (_) {
-                  await Clipboard.setData(ClipboardData(text: code));
-                  _showMsg('Copied $label code!');
+                  await Clipboard.setData(ClipboardData(text: shareLink));
+                  _showMsg('Copied share link!');
                 }
               },
               icon: const Icon(Icons.share_rounded, size: 17),
@@ -467,7 +539,13 @@ class _HomeShellState extends State<HomeShell> {
                   }
                   try {
                     String jsonPayload = raw;
-                    if (raw.startsWith('AURA_PLAYLISTS_V1:')) {
+                    if (raw.contains('pl=')) {
+                      final uri = Uri.tryParse(raw);
+                      final plParam = uri?.queryParameters['pl'];
+                      if (plParam != null && plParam.isNotEmpty) {
+                        jsonPayload = utf8.decode(base64Url.decode(base64Url.normalize(plParam)));
+                      }
+                    } else if (raw.startsWith('AURA_PLAYLISTS_V1:')) {
                       final b64 = raw.substring('AURA_PLAYLISTS_V1:'.length).trim();
                       jsonPayload = utf8.decode(base64Decode(b64));
                     }
@@ -781,13 +859,34 @@ class _HomeShellState extends State<HomeShell> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('AURA',
-                              style: TextStyle(
-                                color: AuraColors.accent(context),
-                                fontSize: 28,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 2,
-                              )),
+                          Row(
+                            children: [
+                              Text('AURA',
+                                  style: TextStyle(
+                                    color: AuraColors.accent(context),
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 2,
+                                  )),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: AuraColors.accent(context).withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: AuraColors.accent(context).withValues(alpha: 0.4)),
+                                ),
+                                child: Text(
+                                  'By Aryan Patel',
+                                  style: TextStyle(
+                                    color: AuraColors.accent(context),
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                           Text(
                             '${_greeting()} $_username',
                             maxLines: 1,
@@ -830,6 +929,10 @@ class _HomeShellState extends State<HomeShell> {
                 if (_homeSongs.isNotEmpty) ...[
                   const SizedBox(height: 18),
                   _buildHeroCarousel(_homeSongs.take(5).toList()),
+                ],
+                if (_recentSongs.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  _buildRecentlyPlayedShelf(),
                 ],
                 const SizedBox(height: 20),
                 Text('Popular Artists',
@@ -1928,6 +2031,92 @@ class _HomeShellState extends State<HomeShell> {
             }),
           ),
         ],
+      ],
+    );
+  }
+
+  Widget _buildRecentlyPlayedShelf() {
+    final textCol = AuraColors.text(context);
+    final subCol = AuraColors.subtext(context);
+    final accentCol = AuraColors.accent(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('Recently Played', style: TextStyle(color: textCol, fontSize: 18, fontWeight: FontWeight.bold)),
+            Text('${_recentSongs.length} tracks', style: TextStyle(color: subCol, fontSize: 12)),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 162,
+          child: ListView.separated(
+            physics: const BouncingScrollPhysics(),
+            scrollDirection: Axis.horizontal,
+            itemCount: _recentSongs.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (_, i) {
+              final s = _recentSongs[i];
+              final active = widget.player.currentSong?.trackId == s.trackId;
+              return InkWell(
+                onTap: () => _playSong(s, _recentSongs),
+                borderRadius: BorderRadius.circular(14),
+                child: SizedBox(
+                  width: 118,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Stack(
+                          children: [
+                            s.artworkUrl.isNotEmpty
+                                ? CachedNetworkImage(
+                                    imageUrl: s.artworkUrl.replaceAll('500x500', '150x150'),
+                                    width: 118,
+                                    height: 118,
+                                    fit: BoxFit.cover,
+                                  )
+                                : Container(width: 118, height: 118, color: AuraColors.card(context)),
+                            if (active)
+                              Positioned(
+                                right: 6,
+                                bottom: 6,
+                                child: CircleAvatar(
+                                  radius: 13,
+                                  backgroundColor: AuraColors.accentOrange,
+                                  child: const Icon(Icons.graphic_eq_rounded, color: Colors.black, size: 15),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        s.trackName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: active ? accentCol : textCol,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        s.artistName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: subCol, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
       ],
     );
   }
