@@ -49,6 +49,7 @@ class _HomeShellState extends State<HomeShell> {
   String? _selectedPlaylistId;
   bool _showOffline = false;
   bool _loading = false;
+  bool _syncingCloud = true;
   String _activeArtist = 'All';
   final _searchCtrl = TextEditingController();
 
@@ -100,16 +101,19 @@ class _HomeShellState extends State<HomeShell> {
 
   Future<void> _syncFromCloud({bool showFeedback = false}) async {
     if (!widget.supabase.isLoggedIn) return;
+    if (mounted) setState(() => _syncingCloud = true);
     final cloud = await widget.supabase.fetchCloudLibrary();
+    if (mounted) setState(() => _syncingCloud = false);
     if (cloud != null) {
       _playlists = [...cloud.playlists]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       _favorites = [...cloud.favorites];
       if (cloud.username.isNotEmpty) _username = cloud.username;
       if (mounted) setState(() {});
       if (showFeedback) {
-        _showMsg('Synced ${_playlists.length} playlist(s) from your account!');
+        _showMsg('Synced ${_playlists.length} playlist(s) for ${widget.supabase.userEmail ?? _username}!');
       }
-    } else if (widget.supabase.lastSyncError != null && showFeedback) {
+    } else if (widget.supabase.lastSyncError != null) {
+      if (mounted) setState(() {});
       _showMsg('Sync error: ${widget.supabase.lastSyncError}');
     }
   }
@@ -1230,7 +1234,32 @@ class _HomeShellState extends State<HomeShell> {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
+          if (widget.supabase.userEmail != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                'Account: ${widget.supabase.userEmail} • ${_syncingCloud ? "Loading from backend..." : "${_playlists.length} playlist(s) synced"}',
+                style: TextStyle(color: AuraColors.subtext(context), fontSize: 12),
+              ),
+            ),
+          if (_syncingCloud && _playlists.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 28),
+              child: Center(child: CircularProgressIndicator(color: AuraColors.accentOrange)),
+            )
+          else if (widget.supabase.lastSyncError != null)
+            Card(
+              color: const Color(0xFF2B1215),
+              child: ListTile(
+                leading: const Icon(Icons.error_outline_rounded, color: Color(0xFFFF6B6B)),
+                title: Text(widget.supabase.lastSyncError!, style: const TextStyle(color: Colors.white, fontSize: 13)),
+                trailing: TextButton(
+                  onPressed: () => _syncFromCloud(showFeedback: true),
+                  child: const Text('Retry'),
+                ),
+              ),
+            ),
           ..._playlists.map(
             (pl) => Card(
               color: AuraColors.surfaceCard,

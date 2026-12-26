@@ -49,7 +49,10 @@ class SupabaseService extends ChangeNotifier {
     await prefs.remove('sb_is_guest_v1');
 
     if (refreshToken != null && accessToken != null) {
-      await _refreshSession();
+      final ok = await _refreshSession();
+      if (!ok) {
+        await signOut();
+      }
     }
     notifyListeners();
   }
@@ -105,6 +108,11 @@ class SupabaseService extends ChangeNotifier {
       }
 
       await _saveSession(token: token, refresh: refresh, uid: uid, email: email.trim());
+      await pushCloudLibrary(
+        username: username.trim().isEmpty ? email.trim().split('@').first : username.trim(),
+        playlists: const [],
+        favorites: const [],
+      );
       return null;
     } catch (e) {
       return 'Network error: $e';
@@ -200,14 +208,20 @@ class SupabaseService extends ChangeNotifier {
         },
       ).timeout(const Duration(seconds: 12));
 
-      if (res.statusCode == 401 && await _refreshSession()) {
-        res = await http.get(
-          Uri.parse('$supabaseUrl/rest/v1/user_library?user_id=eq.$userId&select=*'),
-          headers: {
-            ..._baseHeaders,
-            'Authorization': 'Bearer $accessToken',
-          },
-        ).timeout(const Duration(seconds: 12));
+      if (res.statusCode == 401) {
+        if (await _refreshSession()) {
+          res = await http.get(
+            Uri.parse('$supabaseUrl/rest/v1/user_library?user_id=eq.$userId&select=*'),
+            headers: {
+              ..._baseHeaders,
+              'Authorization': 'Bearer $accessToken',
+            },
+          ).timeout(const Duration(seconds: 12));
+        } else {
+          lastSyncError = 'Session expired. Please sign in again.';
+          await signOut();
+          return null;
+        }
       }
 
       if (res.statusCode != 200) {
