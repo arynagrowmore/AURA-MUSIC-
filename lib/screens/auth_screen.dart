@@ -322,19 +322,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      TextButton.icon(
-                        onPressed: () async {
-                          await widget.supabase.continueAsGuest();
-                          widget.onAuthenticated();
-                        },
-                        icon: Icon(Icons.headphones_rounded, size: 18, color: subCol),
-                        label: Text(
-                          'Continue as Guest (Offline / Local)',
-                          style: TextStyle(color: subCol, fontWeight: FontWeight.w600, fontSize: 13),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 18),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                         decoration: BoxDecoration(

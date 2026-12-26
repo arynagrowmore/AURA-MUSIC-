@@ -77,9 +77,9 @@ class AuraApp extends StatelessWidget {
               theme: buildAuraLightTheme(),
               darkTheme: buildAuraTheme(),
               themeMode: mode,
-              home: supabase.hasEnteredApp
+              home: supabase.isLoggedIn
                   ? HomeShell(
-                      key: ValueKey(supabase.userId ?? 'guest'),
+                      key: ValueKey(supabase.userId),
                       storage: storage,
                       downloader: downloader,
                       player: player,

@@ -24,19 +24,16 @@ class SupabaseService extends ChangeNotifier {
   static const _keyRefreshToken = 'sb_refresh_token_v1';
   static const _keyUserId = 'sb_user_id_v1';
   static const _keyUserEmail = 'sb_user_email_v1';
-  static const _keyIsGuest = 'sb_is_guest_v1';
 
   String? accessToken;
   String? refreshToken;
   String? userId;
   String? userEmail;
-  bool isGuest = false;
   bool isSyncing = false;
   String? lastSyncError;
   String? lastSyncStatus;
 
   bool get isLoggedIn => accessToken != null && userId != null;
-  bool get hasEnteredApp => isLoggedIn || isGuest;
 
   Map<String, String> get _baseHeaders => {
         'apikey': supabaseAnonKey,
@@ -49,18 +46,11 @@ class SupabaseService extends ChangeNotifier {
     refreshToken = prefs.getString(_keyRefreshToken);
     userId = prefs.getString(_keyUserId);
     userEmail = prefs.getString(_keyUserEmail);
-    isGuest = prefs.getBool(_keyIsGuest) ?? false;
+    await prefs.remove('sb_is_guest_v1');
 
     if (refreshToken != null && accessToken != null) {
       await _refreshSession();
     }
-    notifyListeners();
-  }
-
-  Future<void> continueAsGuest() async {
-    final prefs = await SharedPreferences.getInstance();
-    isGuest = true;
-    await prefs.setBool(_keyIsGuest, true);
     notifyListeners();
   }
 
@@ -74,14 +64,12 @@ class SupabaseService extends ChangeNotifier {
     refreshToken = refresh;
     userId = uid;
     userEmail = email;
-    isGuest = false;
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyAccessToken, token);
     await prefs.setString(_keyRefreshToken, refresh);
     await prefs.setString(_keyUserId, uid);
     await prefs.setString(_keyUserEmail, email);
-    await prefs.setBool(_keyIsGuest, false);
     notifyListeners();
   }
 
@@ -191,13 +179,11 @@ class SupabaseService extends ChangeNotifier {
     refreshToken = null;
     userId = null;
     userEmail = null;
-    isGuest = false;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_keyAccessToken);
     await prefs.remove(_keyRefreshToken);
     await prefs.remove(_keyUserId);
     await prefs.remove(_keyUserEmail);
-    await prefs.setBool(_keyIsGuest, false);
     notifyListeners();
   }
 
@@ -231,8 +217,11 @@ class SupabaseService extends ChangeNotifier {
       lastSyncError = null;
       final rows = jsonDecode(res.body) as List<dynamic>;
       if (rows.isEmpty) {
-        lastSyncStatus = 'Cloud empty (ready to upload)';
-        return null;
+        final defaultName = (userEmail != null && userEmail!.contains('@'))
+            ? userEmail!.split('@').first
+            : 'Aryan Patel';
+        lastSyncStatus = 'Account ready (0 playlists)';
+        return CloudLibrary(username: defaultName, playlists: const [], favorites: const []);
       }
       final row = rows.first as Map<String, dynamic>;
       final playlists = (row['playlists'] as List<dynamic>? ?? [])
