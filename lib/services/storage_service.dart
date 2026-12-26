@@ -3,55 +3,55 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/song.dart';
 
 class StorageService {
-  static const _keyFavorites = 'aura_favorites_v1';
-  static const _keyPlaylists = 'aura_playlists_v1';
-  static const _keyRecent = 'aura_recent_v1';
-  static const _keyDownloads = 'aura_downloads_v1';
-  static const _keyUsername = 'aura_username_v1';
   static const _keyDarkMode = 'aura_dark_mode_v1';
 
-  Future<List<Song>> getFavorites() async {
+  String _k(String base, String accountId) => '${base}_${accountId.isEmpty ? 'guest' : accountId}';
+
+  Future<List<Song>> getFavorites({String accountId = 'guest'}) async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_keyFavorites);
+    final raw = prefs.getString(_k('aura_favorites_v2', accountId));
     if (raw == null) return [];
     final list = jsonDecode(raw) as List<dynamic>;
     return list.map((e) => Song.fromJson(Map<String, dynamic>.from(e))).toList();
   }
 
-  Future<void> saveFavorites(List<Song> songs) async {
+  Future<void> saveFavorites(List<Song> songs, {String accountId = 'guest'}) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyFavorites, jsonEncode(songs.map((s) => s.toJson()).toList()));
+    await prefs.setString(_k('aura_favorites_v2', accountId), jsonEncode(songs.map((s) => s.toJson()).toList()));
   }
 
-  Future<List<Playlist>> getPlaylists() async {
+  Future<List<Playlist>> getPlaylists({String accountId = 'guest'}) async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_keyPlaylists);
+    final raw = prefs.getString(_k('aura_playlists_v2', accountId));
     if (raw == null) return [];
     final list = jsonDecode(raw) as List<dynamic>;
     return list.map((e) => Playlist.fromJson(Map<String, dynamic>.from(e))).toList();
   }
 
-  Future<void> savePlaylists(List<Playlist> playlists) async {
+  Future<void> savePlaylists(List<Playlist> playlists, {String accountId = 'guest'}) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyPlaylists, jsonEncode(playlists.map((p) => p.toJson()).toList()));
+    await prefs.setString(_k('aura_playlists_v2', accountId), jsonEncode(playlists.map((p) => p.toJson()).toList()));
   }
 
-  Future<List<Song>> getRecentSongs() async {
+  Future<List<Song>> getRecentSongs({String accountId = 'guest'}) async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_keyRecent);
+    final raw = prefs.getString(_k('aura_recent_v2', accountId));
     if (raw == null) return [];
     final list = jsonDecode(raw) as List<dynamic>;
     return list.map((e) => Song.fromJson(Map<String, dynamic>.from(e))).toList();
   }
 
-  Future<void> saveRecentSongs(List<Song> songs) async {
+  Future<void> saveRecentSongs(List<Song> songs, {String accountId = 'guest'}) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyRecent, jsonEncode(songs.take(15).map((s) => s.toJson()).toList()));
+    await prefs.setString(
+      _k('aura_recent_v2', accountId),
+      jsonEncode(songs.take(15).map((s) => s.toJson()).toList()),
+    );
   }
 
   Future<List<DownloadedTrack>> getDownloads() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_keyDownloads);
+    final raw = prefs.getString('aura_downloads_v1');
     if (raw == null) return [];
     final list = jsonDecode(raw) as List<dynamic>;
     return list.map((e) => DownloadedTrack.fromJson(Map<String, dynamic>.from(e))).toList();
@@ -59,17 +59,20 @@ class StorageService {
 
   Future<void> saveDownloads(List<DownloadedTrack> tracks) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyDownloads, jsonEncode(tracks.map((t) => t.toJson()).toList()));
+    await prefs.setString('aura_downloads_v1', jsonEncode(tracks.map((t) => t.toJson()).toList()));
   }
 
-  Future<String> getUsername() async {
+  Future<String> getUsername({String accountId = 'guest'}) async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_keyUsername) ?? 'Aryan Patel';
+    return prefs.getString(_k('aura_username_v2', accountId)) ?? 'Aryan Patel';
   }
 
-  Future<void> saveUsername(String name) async {
+  Future<void> saveUsername(String name, {String accountId = 'guest'}) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyUsername, name.trim().isEmpty ? 'Aryan Patel' : name.trim());
+    await prefs.setString(
+      _k('aura_username_v2', accountId),
+      name.trim().isEmpty ? 'Aryan Patel' : name.trim(),
+    );
   }
 
   Future<bool> getIsDarkMode() async {

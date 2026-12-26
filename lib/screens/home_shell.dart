@@ -81,11 +81,13 @@ class _HomeShellState extends State<HomeShell> {
     _initData();
   }
 
+  String get _accountId => widget.supabase.userId ?? 'guest';
+
   Future<void> _initData() async {
-    _username = await widget.storage.getUsername();
-    _favorites = await widget.storage.getFavorites();
-    _playlists = await widget.storage.getPlaylists();
-    _recentSongs = await widget.storage.getRecentSongs();
+    _username = await widget.storage.getUsername(accountId: _accountId);
+    _favorites = await widget.storage.getFavorites(accountId: _accountId);
+    _playlists = await widget.storage.getPlaylists(accountId: _accountId);
+    _recentSongs = await widget.storage.getRecentSongs(accountId: _accountId);
     if (mounted) setState(() {});
     await Future.wait([
       _fetchHome('Latest Hindi Hits 2025'),
@@ -126,9 +128,9 @@ class _HomeShellState extends State<HomeShell> {
       _playlists = mergedPlaylists;
       _favorites = mergedFavs;
       if (cloud.username.isNotEmpty) _username = cloud.username;
-      await widget.storage.savePlaylists(_playlists);
-      await widget.storage.saveFavorites(_favorites);
-      await widget.storage.saveUsername(_username);
+      await widget.storage.savePlaylists(_playlists, accountId: _accountId);
+      await widget.storage.saveFavorites(_favorites, accountId: _accountId);
+      await widget.storage.saveUsername(_username, accountId: _accountId);
       if (mounted) setState(() {});
 
       if (localHadExtra) {
@@ -223,7 +225,7 @@ class _HomeShellState extends State<HomeShell> {
       createdAt: DateTime.now().millisecondsSinceEpoch,
     );
     _playlists = [pl, ..._playlists];
-    await widget.storage.savePlaylists(_playlists);
+    await widget.storage.savePlaylists(_playlists, accountId: _accountId);
     _syncToCloud();
     if (mounted) setState(() {});
     _showMsg('Saved "${col.title}" to Playlists!');
@@ -239,7 +241,7 @@ class _HomeShellState extends State<HomeShell> {
         _favorites.insert(0, s);
       }
     });
-    await widget.storage.saveFavorites(_favorites);
+    await widget.storage.saveFavorites(_favorites, accountId: _accountId);
     _syncToCloud();
   }
 
@@ -247,7 +249,7 @@ class _HomeShellState extends State<HomeShell> {
     await widget.player.play(s, playlist: list);
     if (recordRecent) {
       _recentSongs = [s, ..._recentSongs.where((r) => r.trackId != s.trackId)].take(15).toList();
-      await widget.storage.saveRecentSongs(_recentSongs);
+      await widget.storage.saveRecentSongs(_recentSongs, accountId: _accountId);
       if (mounted) setState(() {});
     }
   }
@@ -380,7 +382,7 @@ class _HomeShellState extends State<HomeShell> {
                         addedCount++;
                       }
                     }
-                    await widget.storage.savePlaylists(_playlists);
+                    await widget.storage.savePlaylists(_playlists, accountId: _accountId);
                     _syncToCloud(showError: false);
                     if (mounted) setState(() {});
                     if (ctx.mounted) Navigator.pop(ctx);
@@ -452,7 +454,7 @@ class _HomeShellState extends State<HomeShell> {
                 createdAt: DateTime.now().millisecondsSinceEpoch,
               );
               _playlists = [pl, ..._playlists];
-              await widget.storage.savePlaylists(_playlists);
+              await widget.storage.savePlaylists(_playlists, accountId: _accountId);
               if (mounted) {
                 setState(() {});
                 Navigator.pop(context);
@@ -503,7 +505,7 @@ class _HomeShellState extends State<HomeShell> {
                                 _playlists = _playlists
                                     .map((p) => p.id == pl.id ? p.copyWith(songs: [...p.songs, song]) : p)
                                     .toList();
-                                await widget.storage.savePlaylists(_playlists);
+                                await widget.storage.savePlaylists(_playlists, accountId: _accountId);
                                 if (mounted) setState(() {});
                                 await _syncToCloud(showSuccess: true);
                                 if (mounted) setState(() {});
@@ -1111,7 +1113,7 @@ class _HomeShellState extends State<HomeShell> {
                 onPressed: () async {
                   _playlists.removeWhere((p) => p.id == selected.id);
                   _selectedPlaylistId = null;
-                  await widget.storage.savePlaylists(_playlists);
+                  await widget.storage.savePlaylists(_playlists, accountId: _accountId);
                   _syncToCloud();
                   setState(() {});
                 },
@@ -1157,7 +1159,7 @@ class _HomeShellState extends State<HomeShell> {
                         ? p.copyWith(songs: p.songs.where((s) => s.trackId != song.trackId).toList())
                         : p)
                     .toList();
-                await widget.storage.savePlaylists(_playlists);
+                await widget.storage.savePlaylists(_playlists, accountId: _accountId);
                 _syncToCloud();
                 setState(() {});
               },
@@ -1393,8 +1395,8 @@ class _HomeShellState extends State<HomeShell> {
                     TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
                     FilledButton(
                       onPressed: () async {
-                        await widget.storage.saveUsername(ctrl.text);
-                        _username = await widget.storage.getUsername();
+                        await widget.storage.saveUsername(ctrl.text, accountId: _accountId);
+                        _username = await widget.storage.getUsername(accountId: _accountId);
                         _syncToCloud();
                         if (mounted) {
                           setState(() {});
