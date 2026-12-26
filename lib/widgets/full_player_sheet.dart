@@ -35,21 +35,29 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
   bool _loadingLyrics = false;
   String? _lyricsSongId;
 
+  Future<void> _loadLyricsFor(Song song) async {
+    setState(() {
+      _loadingLyrics = true;
+      _lyricsSongId = song.trackId;
+      _lyrics = null;
+    });
+    final text = await MusicApi.getLyrics(
+      song.trackId,
+      trackName: song.trackName,
+      artistName: song.artistName,
+    );
+    if (mounted && _lyricsSongId == song.trackId) {
+      setState(() {
+        _lyrics = text;
+        _loadingLyrics = false;
+      });
+    }
+  }
+
   Future<void> _toggleLyrics(Song song) async {
     setState(() => _showLyrics = !_showLyrics);
     if (_showLyrics && _lyricsSongId != song.trackId) {
-      setState(() {
-        _loadingLyrics = true;
-        _lyricsSongId = song.trackId;
-        _lyrics = null;
-      });
-      final text = await MusicApi.getLyrics(song.trackId);
-      if (mounted) {
-        setState(() {
-          _lyrics = text;
-          _loadingLyrics = false;
-        });
-      }
+      await _loadLyricsFor(song);
     }
   }
 
@@ -66,6 +74,14 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
       builder: (context, _) {
         final song = widget.player.currentSong;
         if (song == null) return const SizedBox.shrink();
+
+        if (_showLyrics && !_loadingLyrics && _lyricsSongId != song.trackId) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _showLyrics && _lyricsSongId != song.trackId) {
+              _loadLyricsFor(song);
+            }
+          });
+        }
 
         final dlStatus = widget.downloader.statusMap[song.trackId] ?? TrackDownloadStatus.idle;
         final fav = widget.isFavorite(song);

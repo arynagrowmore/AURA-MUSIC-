@@ -222,7 +222,11 @@ class MusicApi {
     }
   }
 
-  static Future<String> getLyrics(String songId) async {
+  static Future<String> getLyrics(
+    String songId, {
+    String trackName = '',
+    String artistName = '',
+  }) async {
     try {
       final uri = Uri.parse(_baseUrl).replace(queryParameters: {
         'lyrics_id': songId,
@@ -231,19 +235,50 @@ class MusicApi {
         'cc': 'in',
       });
       final response = await _safeGet(uri);
-      if (response.statusCode != 200) return 'Lyrics not available.';
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-      final raw = (data['lyrics'] ?? data['snippet'])?.toString() ?? '';
-      final cleaned = raw
-          .replaceAll('<br>', '\n')
-          .replaceAll('<br/>', '\n')
-          .replaceAll('<br />', '\n')
-          .replaceAll(RegExp(r'<[^>]*>'), '')
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final raw = (data['lyrics'] ?? data['snippet'])?.toString() ?? '';
+        final cleaned = raw
+            .replaceAll('<br>', '\n')
+            .replaceAll('<br/>', '\n')
+            .replaceAll('<br />', '\n')
+            .replaceAll(RegExp(r'<[^>]*>'), '')
+            .trim();
+        if (cleaned.isNotEmpty) return cleaned;
+      }
+    } catch (_) {}
+
+    // Fallback: LRCLIB public lyrics API (supports Hindi, Punjabi, English & CORS)
+    if (trackName.isNotEmpty) {
+      final cleanTitle = trackName
+          .replaceAll(RegExp(r'\s*[\(\[].*?[\)\]]'), '')
           .trim();
-      return cleaned.isEmpty ? 'Lyrics not available for this track.' : cleaned;
-    } catch (_) {
-      return 'Unable to load lyrics. Check your connection.';
+      final firstArtist = artistName.split(',').first.trim();
+      final queries = <String>[
+        if (firstArtist.isNotEmpty && firstArtist != 'Unknown Artist') '$cleanTitle $firstArtist',
+        cleanTitle,
+      ];
+      for (final q in queries) {
+        try {
+          final lrcUri = Uri.parse('https://lrclib.net/api/search').replace(queryParameters: {'q': q});
+          final res = await http.get(lrcUri).timeout(const Duration(seconds: 10));
+          if (res.statusCode == 200) {
+            final list = jsonDecode(res.body) as List<dynamic>;
+            for (final item in list) {
+              if (item is! Map<String, dynamic>) continue;
+              final plain = item['plainLyrics']?.toString().trim() ?? '';
+              if (plain.isNotEmpty) return plain;
+              final synced = item['syncedLyrics']?.toString().trim() ?? '';
+              if (synced.isNotEmpty) {
+                return synced.replaceAll(RegExp(r'\[\d+:\d+(\.\d+)?\]\s*'), '').trim();
+              }
+            }
+          }
+        } catch (_) {}
+      }
     }
+
+    return 'Lyrics not available for this track.';
   }
 }
 
