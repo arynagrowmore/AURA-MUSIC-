@@ -60,6 +60,7 @@ class _HomeShellState extends State<HomeShell> {
   bool _loadingMoreSearch = false;
   String _homeQuery = 'Latest Hindi Hits 2025';
   String _searchQuery = '';
+  String _announcement = '';
   int _homePage = 1;
   int _searchPage = 1;
   String _activeArtist = 'All';
@@ -130,9 +131,17 @@ class _HomeShellState extends State<HomeShell> {
     await Future.wait([
       _fetchHome('Latest Hindi Hits 2025'),
       _syncFromCloud(showFeedback: false),
+      _loadAnnouncement(),
     ]);
     if (kIsWeb) {
       _checkSharedPlaylistLink();
+    }
+  }
+
+  Future<void> _loadAnnouncement() async {
+    final msg = await widget.supabase.fetchAnnouncement();
+    if (mounted && msg.isNotEmpty) {
+      setState(() => _announcement = msg);
     }
   }
 
@@ -930,6 +939,35 @@ class _HomeShellState extends State<HomeShell> {
                     ),
                   ],
                 ),
+                if (_announcement.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AuraColors.accent(context).withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AuraColors.accent(context).withValues(alpha: 0.5)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.campaign_rounded, color: AuraColors.accent(context), size: 20),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            _announcement,
+                            style: TextStyle(color: AuraColors.text(context), fontSize: 12.5, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        IconButton(
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+                          onPressed: () => setState(() => _announcement = ''),
+                          icon: Icon(Icons.close_rounded, color: AuraColors.subtext(context), size: 17),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 if ((_recentSongs.isNotEmpty ? _recentSongs : _homeSongs).length >= 2) ...[
                   const SizedBox(height: 16),
                   _buildQuickPlayGrid(_recentSongs.isNotEmpty ? _recentSongs : _homeSongs),

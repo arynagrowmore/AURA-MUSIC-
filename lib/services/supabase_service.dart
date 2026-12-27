@@ -24,6 +24,7 @@ class AdminUserRecord {
   final String lastSignInAt;
   final int playlistCount;
   final int favoriteCount;
+  final bool isBanned;
 
   const AdminUserRecord({
     required this.id,
@@ -33,6 +34,7 @@ class AdminUserRecord {
     required this.lastSignInAt,
     required this.playlistCount,
     required this.favoriteCount,
+    required this.isBanned,
   });
 
   factory AdminUserRecord.fromJson(Map<String, dynamic> json) {
@@ -44,6 +46,7 @@ class AdminUserRecord {
       lastSignInAt: json['last_sign_in_at']?.toString() ?? '',
       playlistCount: (json['playlist_count'] as num?)?.toInt() ?? 0,
       favoriteCount: (json['favorite_count'] as num?)?.toInt() ?? 0,
+      isBanned: json['is_banned'] == true,
     );
   }
 }
@@ -452,6 +455,94 @@ class SupabaseService extends ChangeNotifier {
       return 'HTTP ${res.statusCode}: ${res.body}';
     } catch (e) {
       return 'Error: $e';
+    }
+  }
+
+  Future<String?> adminSetUserBan(String targetUserId, bool ban) async {
+    if (!isAdmin) return 'Unauthorized: Admin only';
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$supabaseUrl/rest/v1/rpc/admin_set_user_ban'),
+            headers: {
+              ..._baseHeaders,
+              'Authorization': 'Bearer $accessToken',
+            },
+            body: jsonEncode({'target_user_id': targetUserId, 'ban_user': ban}),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode >= 200 && res.statusCode < 300) return null;
+      return 'HTTP ${res.statusCode}: ${res.body}';
+    } catch (e) {
+      return 'Error: $e';
+    }
+  }
+
+  Future<String?> adminCreateUser({
+    required String email,
+    required String password,
+    required String username,
+  }) async {
+    if (!isAdmin) return 'Unauthorized: Admin only';
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$supabaseUrl/rest/v1/rpc/admin_create_user'),
+            headers: {
+              ..._baseHeaders,
+              'Authorization': 'Bearer $accessToken',
+            },
+            body: jsonEncode({
+              'new_email': email.trim(),
+              'new_password': password,
+              'new_username': username.trim(),
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode >= 200 && res.statusCode < 300) return null;
+      return 'HTTP ${res.statusCode}: ${res.body}';
+    } catch (e) {
+      return 'Error: $e';
+    }
+  }
+
+  Future<String?> adminSetAnnouncement(String msg) async {
+    if (!isAdmin) return 'Unauthorized: Admin only';
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$supabaseUrl/rest/v1/rpc/admin_set_announcement'),
+            headers: {
+              ..._baseHeaders,
+              'Authorization': 'Bearer $accessToken',
+            },
+            body: jsonEncode({'msg': msg}),
+          )
+          .timeout(const Duration(seconds: 12));
+      if (res.statusCode >= 200 && res.statusCode < 300) return null;
+      return 'HTTP ${res.statusCode}: ${res.body}';
+    } catch (e) {
+      return 'Error: $e';
+    }
+  }
+
+  Future<String> fetchAnnouncement() async {
+    try {
+      final res = await http
+          .get(
+            Uri.parse('$supabaseUrl/rest/v1/app_settings?id=eq.global&select=announcement'),
+            headers: {
+              ..._baseHeaders,
+              if (accessToken != null) 'Authorization': 'Bearer $accessToken',
+            },
+          )
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode != 200) return '';
+      final rows = jsonDecode(res.body) as List<dynamic>;
+      if (rows.isEmpty) return '';
+      return (rows.first as Map)['announcement']?.toString().trim() ?? '';
+    } catch (_) {
+      return '';
     }
   }
 }
