@@ -939,15 +939,18 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
         listenable: widget.player,
         builder: (ctx, _) {
           return SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)),
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)),
+                    ),
                   ),
                   const SizedBox(height: 14),
                   Row(
@@ -955,85 +958,122 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                     children: [
                       const Text(
                         '5-Band Equalizer',
-                        style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800),
+                        style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
                       ),
-                      Row(
-                        children: [
-                          const Text('Bass Boost', style: TextStyle(color: AuraColors.textSecondary, fontSize: 12)),
-                          const SizedBox(width: 6),
-                          Switch(
-                            value: widget.player.bassBoost,
-                            activeThumbColor: AuraColors.accentOrange,
-                            onChanged: (_) => widget.player.toggleBassBoost(),
-                          ),
-                        ],
+                      TextButton(
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          widget.player.setEqPreset('Flat');
+                        },
+                        child: const Text('Reset', style: TextStyle(color: AuraColors.accentOrange, fontWeight: FontWeight.bold)),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: AuraColors.surfaceElevated,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: widget.player.bassBoost ? AuraColors.accentOrange : AuraColors.glassBorder,
+                      ),
+                    ),
                     child: Row(
-                      children: PlayerService.eqPresets.keys.map((preset) {
-                        final active = widget.player.eqPreset == preset;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(preset),
-                            selected: active,
-                            selectedColor: AuraColors.accentOrange,
-                            backgroundColor: AuraColors.surfaceElevated,
-                            labelStyle: TextStyle(
-                              color: active ? Colors.black : Colors.white,
-                              fontWeight: active ? FontWeight.bold : FontWeight.w500,
-                              fontSize: 12,
-                            ),
-                            onSelected: (_) {
-                              HapticFeedback.selectionClick();
-                              widget.player.setEqPreset(preset);
-                            },
-                          ),
-                        );
-                      }).toList(),
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.speaker_rounded, color: AuraColors.accentOrange, size: 20),
+                            SizedBox(width: 8),
+                            Text('Heavy Bass Boost', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14)),
+                          ],
+                        ),
+                        Switch(
+                          value: widget.player.bassBoost,
+                          activeThumbColor: AuraColors.accentOrange,
+                          onChanged: (_) {
+                            HapticFeedback.selectionClick();
+                            widget.player.toggleBassBoost();
+                          },
+                        ),
+                      ],
                     ),
                   ),
+                  const SizedBox(height: 14),
+                  const Text('Presets', style: TextStyle(color: AuraColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: PlayerService.eqPresets.keys.map((preset) {
+                      final active = widget.player.eqPreset == preset;
+                      return ChoiceChip(
+                        label: Text(preset),
+                        selected: active,
+                        selectedColor: AuraColors.accentOrange,
+                        backgroundColor: AuraColors.surfaceElevated,
+                        side: BorderSide(color: active ? AuraColors.accentOrange : AuraColors.glassBorder),
+                        labelStyle: TextStyle(
+                          color: active ? Colors.black : Colors.white,
+                          fontWeight: active ? FontWeight.bold : FontWeight.w500,
+                          fontSize: 12,
+                        ),
+                        onSelected: (_) {
+                          HapticFeedback.selectionClick();
+                          widget.player.setEqPreset(preset);
+                        },
+                      );
+                    }).toList(),
+                  ),
                   const SizedBox(height: 18),
-                  SizedBox(
-                    height: 190,
+                  Container(
+                    height: 185,
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AuraColors.bgDeep.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: AuraColors.glassBorder),
+                    ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: List.generate(5, (i) {
                         final val = widget.player.eqBands[i];
-                        return Column(
-                          children: [
-                            Text(
-                              '${val >= 0 ? '+' : ''}${val.round()}dB',
-                              style: TextStyle(
-                                color: val != 0 ? AuraColors.accentOrange : AuraColors.textSecondary,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
+                        return Expanded(
+                          child: Column(
+                            children: [
+                              Text(
+                                '${val >= 0 ? '+' : ''}${val.round()}',
+                                style: TextStyle(
+                                  color: val != 0 ? AuraColors.accentOrange : AuraColors.textSecondary,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
-                            ),
-                            Expanded(
-                              child: RotatedBox(
-                                quarterTurns: 3,
-                                child: SliderTheme(
-                                  data: SliderTheme.of(ctx).copyWith(
-                                    activeTrackColor: AuraColors.accentOrange,
-                                    inactiveTrackColor: Colors.white12,
-                                    thumbColor: AuraColors.accentOrange,
-                                  ),
-                                  child: Slider(
-                                    value: val,
-                                    min: -12,
-                                    max: 12,
-                                    onChanged: (v) => widget.player.setEqBand(i, v),
+                              Expanded(
+                                child: RotatedBox(
+                                  quarterTurns: 3,
+                                  child: SliderTheme(
+                                    data: SliderTheme.of(ctx).copyWith(
+                                      trackHeight: 4,
+                                      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+                                      overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                                      activeTrackColor: AuraColors.accentOrange,
+                                      inactiveTrackColor: Colors.white12,
+                                      thumbColor: AuraColors.accentOrange,
+                                    ),
+                                    child: Slider(
+                                      value: val,
+                                      min: -12,
+                                      max: 12,
+                                      onChanged: (v) => widget.player.setEqBand(i, v),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                            Text(labels[i], style: const TextStyle(color: AuraColors.textSecondary, fontSize: 11)),
-                          ],
+                              Text(labels[i], style: const TextStyle(color: AuraColors.textSecondary, fontSize: 10.5)),
+                            ],
+                          ),
                         );
                       }),
                     ),
