@@ -14,6 +14,7 @@ import '../services/storage_service.dart';
 import '../services/supabase_service.dart';
 import '../services/web_media_session_stub.dart' if (dart.library.js_interop) '../services/web_media_session_web.dart';
 import '../theme/aura_theme.dart';
+import 'admin_panel_screen.dart';
 import '../widgets/full_player_sheet.dart';
 import '../widgets/song_tile.dart';
 
@@ -1789,6 +1790,25 @@ class _HomeShellState extends State<HomeShell> {
             ],
           ),
         ),
+
+        if (widget.supabase.isAdmin) ...[
+          sectionHeader('ADMIN CONTROLS'),
+          groupedCard([
+            ListTile(
+              leading: Icon(Icons.admin_panel_settings_rounded, color: accentCol),
+              title: Text('Admin Panel', style: TextStyle(color: textCol, fontWeight: FontWeight.w800)),
+              subtitle: Text('View all accounts, last login & reset passwords', style: TextStyle(color: subCol, fontSize: 12)),
+              trailing: Icon(Icons.chevron_right_rounded, color: accentCol),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => AdminPanelScreen(supabase: widget.supabase),
+                  ),
+                );
+              },
+            ),
+          ]),
+        ],
 
         sectionHeader('ACCOUNT & CLOUD SYNC'),
         groupedCard([

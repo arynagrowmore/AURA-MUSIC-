@@ -16,6 +16,38 @@ class CloudLibrary {
   });
 }
 
+class AdminUserRecord {
+  final String id;
+  final String email;
+  final String username;
+  final String createdAt;
+  final String lastSignInAt;
+  final int playlistCount;
+  final int favoriteCount;
+
+  const AdminUserRecord({
+    required this.id,
+    required this.email,
+    required this.username,
+    required this.createdAt,
+    required this.lastSignInAt,
+    required this.playlistCount,
+    required this.favoriteCount,
+  });
+
+  factory AdminUserRecord.fromJson(Map<String, dynamic> json) {
+    return AdminUserRecord(
+      id: json['id']?.toString() ?? '',
+      email: json['email']?.toString() ?? '',
+      username: json['username']?.toString() ?? 'User',
+      createdAt: json['created_at']?.toString() ?? '',
+      lastSignInAt: json['last_sign_in_at']?.toString() ?? '',
+      playlistCount: (json['playlist_count'] as num?)?.toInt() ?? 0,
+      favoriteCount: (json['favorite_count'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
 class SupabaseService extends ChangeNotifier {
   static const String supabaseUrl = 'https://npsmztxryzfaejrzbdnk.supabase.co';
   static const String supabaseAnonKey = 'sb_publishable_UHMxIreBypfm5--COcxdzg_yg-EWBT5';
@@ -33,7 +65,10 @@ class SupabaseService extends ChangeNotifier {
   String? lastSyncError;
   String? lastSyncStatus;
 
+  static const String adminEmail = 'cyberpatel6001@gmail.com';
+
   bool get isLoggedIn => accessToken != null && userId != null;
+  bool get isAdmin => isLoggedIn && (userEmail ?? '').trim().toLowerCase() == adminEmail;
 
   Map<String, String> get _baseHeaders => {
         'apikey': supabaseAnonKey,
@@ -311,6 +346,112 @@ class SupabaseService extends ChangeNotifier {
     } finally {
       isSyncing = false;
       notifyListeners();
+    }
+  }
+
+  Future<(List<AdminUserRecord>, String?)> adminFetchUsers() async {
+    if (!isAdmin) return (const <AdminUserRecord>[], 'Unauthorized: Admin only');
+    try {
+      var res = await http
+          .post(
+            Uri.parse('$supabaseUrl/rest/v1/rpc/admin_list_users'),
+            headers: {
+              ..._baseHeaders,
+              'Authorization': 'Bearer $accessToken',
+            },
+            body: '{}',
+          )
+          .timeout(const Duration(seconds: 15));
+
+      if (res.statusCode == 401 && await _refreshSession()) {
+        res = await http
+            .post(
+              Uri.parse('$supabaseUrl/rest/v1/rpc/admin_list_users'),
+              headers: {
+                ..._baseHeaders,
+                'Authorization': 'Bearer $accessToken',
+              },
+              body: '{}',
+            )
+            .timeout(const Duration(seconds: 15));
+      }
+
+      if (res.statusCode != 200) {
+        return (const <AdminUserRecord>[], 'HTTP ${res.statusCode}: ${res.body}');
+      }
+      final list = jsonDecode(res.body) as List<dynamic>;
+      final users = list
+          .whereType<Map>()
+          .map((e) => AdminUserRecord.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      return (users, null);
+    } catch (e) {
+      return (const <AdminUserRecord>[], 'Error: $e');
+    }
+  }
+
+  Future<String?> adminResetPassword(String targetUserId, String newPassword) async {
+    if (!isAdmin) return 'Unauthorized: Admin only';
+    try {
+      var res = await http
+          .post(
+            Uri.parse('$supabaseUrl/rest/v1/rpc/admin_reset_user_password'),
+            headers: {
+              ..._baseHeaders,
+              'Authorization': 'Bearer $accessToken',
+            },
+            body: jsonEncode({
+              'target_user_id': targetUserId,
+              'new_password': newPassword,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      if (res.statusCode == 401 && await _refreshSession()) {
+        res = await http
+            .post(
+              Uri.parse('$supabaseUrl/rest/v1/rpc/admin_reset_user_password'),
+              headers: {
+                ..._baseHeaders,
+                'Authorization': 'Bearer $accessToken',
+              },
+              body: jsonEncode({
+                'target_user_id': targetUserId,
+                'new_password': newPassword,
+              }),
+            )
+            .timeout(const Duration(seconds: 15));
+      }
+
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        return null;
+      }
+      return 'HTTP ${res.statusCode}: ${res.body}';
+    } catch (e) {
+      return 'Error: $e';
+    }
+  }
+
+  Future<String?> adminDeleteUser(String targetUserId) async {
+    if (!isAdmin) return 'Unauthorized: Admin only';
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$supabaseUrl/rest/v1/rpc/admin_delete_user'),
+            headers: {
+              ..._baseHeaders,
+              'Authorization': 'Bearer $accessToken',
+            },
+            body: jsonEncode({'target_user_id': targetUserId}),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        return null;
+      }
+      return 'HTTP ${res.statusCode}: ${res.body}';
+    } catch (e) {
+      return 'Error: $e';
     }
   }
 }
