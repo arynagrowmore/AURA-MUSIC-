@@ -362,8 +362,8 @@ class _HomeShellState extends State<HomeShell> {
     await _syncToCloud();
   }
 
-  Future<void> _playSong(Song s, List<Song> list, {bool recordRecent = true}) async {
-    await widget.player.play(s, playlist: list);
+  Future<void> _playSong(Song s, List<Song> list, {bool recordRecent = true, bool forceRestart = false}) async {
+    await widget.player.play(s, playlist: list, forceRestart: forceRestart);
     if (recordRecent) {
       _recentSongs = [s, ..._recentSongs.where((r) => r.trackId != s.trackId)].take(15).toList();
       await widget.storage.saveRecentSongs(_recentSongs, accountId: _accountId);
@@ -1425,7 +1425,9 @@ class _HomeShellState extends State<HomeShell> {
             children: [
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: selected.songs.isEmpty ? null : () => _playSong(selected.songs.first, selected.songs),
+                  onPressed: selected.songs.isEmpty
+                      ? null
+                      : () => _playSong(selected.songs.first, selected.songs, forceRestart: true),
                   icon: const Icon(Icons.play_arrow_rounded),
                   label: const Text('Play All'),
                 ),
@@ -1503,7 +1505,7 @@ class _HomeShellState extends State<HomeShell> {
                 FilledButton.icon(
                   onPressed: () {
                     final list = widget.downloader.downloadedTracks.map((t) => t.song).toList();
-                    _playSong(list.first, list);
+                    _playSong(list.first, list, forceRestart: true);
                   },
                   icon: const Icon(Icons.play_arrow_rounded),
                   label: const Text('Play All'),
@@ -1633,7 +1635,7 @@ class _HomeShellState extends State<HomeShell> {
             children: [
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: () => _playSong(_favorites.first, _favorites),
+                  onPressed: () => _playSong(_favorites.first, _favorites, forceRestart: true),
                   icon: const Icon(Icons.play_arrow_rounded),
                   label: const Text('Play All'),
                 ),

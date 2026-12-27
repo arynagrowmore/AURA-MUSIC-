@@ -22,7 +22,7 @@ class PlayerService extends ChangeNotifier {
   Song? currentSong;
   bool isPlaying = false;
   bool isShuffle = false;
-  bool isRadioEnabled = true;
+  bool isRadioEnabled = false;
   double playbackRate = 1.0;
   String eqPreset = 'Flat';
   bool bassBoost = false;
@@ -348,6 +348,8 @@ class PlayerService extends ChangeNotifier {
     final currIdx = queue.indexWhere((s) => s.trackId == currentSong?.trackId);
     if (currIdx >= 0 && currIdx < queue.length - 1) {
       await play(queue[currIdx + 1], playlist: queue, forceRestart: true);
+    } else if (repeatMode == AuraRepeatMode.all && queue.length > 1) {
+      await play(queue.first, playlist: queue, forceRestart: true);
     } else if (isRadioEnabled && currentSong != null) {
       final added = await _appendRadioSongs(currentSong!);
       if (added) {
@@ -408,6 +410,8 @@ class PlayerService extends ChangeNotifier {
     if (_isTransitioning) return;
     if (repeatMode == AuraRepeatMode.one && currentSong != null) {
       await play(currentSong!, playlist: queue, forceRestart: true);
+    } else if (repeatMode == AuraRepeatMode.all || isShuffle) {
+      await next();
     } else if (isRadioEnabled && currentSong != null) {
       final currIdx = queue.indexWhere((s) => s.trackId == currentSong?.trackId);
       if (currIdx >= 0 && currIdx < queue.length - 1) {
@@ -421,15 +425,9 @@ class PlayerService extends ChangeNotifier {
             return;
           }
         }
-        if (repeatMode == AuraRepeatMode.all || isShuffle) {
-          await next();
-        } else {
-          isPlaying = false;
-          notifyListeners();
-        }
+        isPlaying = false;
+        notifyListeners();
       }
-    } else if (repeatMode == AuraRepeatMode.all || isShuffle) {
-      await next();
     } else {
       final currIdx = queue.indexWhere((s) => s.trackId == currentSong?.trackId);
       if (currIdx >= 0 && currIdx < queue.length - 1) {
