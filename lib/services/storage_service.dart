@@ -110,4 +110,50 @@ class StorageService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyDarkMode, isDark);
   }
+
+  Future<List<(Song, int)>> recordSongPlay(Song song, {String accountId = 'guest'}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final key = 'aura_play_counts_v1_$accountId';
+    final raw = prefs.getString(key);
+    final map = <String, Map<String, dynamic>>{};
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw) as Map<String, dynamic>;
+        for (final e in decoded.entries) {
+          if (e.value is Map) {
+            map[e.key] = Map<String, dynamic>.from(e.value as Map);
+          }
+        }
+      } catch (_) {}
+    }
+    final existing = map[song.trackId];
+    final nextCount = ((existing?['count'] as int?) ?? 0) + 1;
+    map[song.trackId] = {'song': song.toJson(), 'count': nextCount};
+
+    final entries = map.entries.toList()
+      ..sort((a, b) => ((b.value['count'] as int?) ?? 0).compareTo((a.value['count'] as int?) ?? 0));
+    final trimmed = Map.fromEntries(entries.take(40));
+    await prefs.setString(key, jsonEncode(trimmed));
+
+    return trimmed.values
+        .map((v) => (Song.fromJson(Map<String, dynamic>.from(v['song'] as Map)), (v['count'] as int?) ?? 1))
+        .toList();
+  }
+
+  Future<List<(Song, int)>> getMostPlayed({String accountId = 'guest'}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('aura_play_counts_v1_$accountId');
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final list = decoded.values
+          .whereType<Map>()
+          .map((v) => (Song.fromJson(Map<String, dynamic>.from(v['song'] as Map)), (v['count'] as int?) ?? 1))
+          .toList()
+        ..sort((a, b) => b.$2.compareTo(a.$2));
+      return list;
+    } catch (_) {
+      return [];
+    }
+  }
 }

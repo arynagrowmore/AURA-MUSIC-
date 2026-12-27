@@ -48,6 +48,7 @@ class _HomeShellState extends State<HomeShell> {
   bool _loadingCollection = false;
   List<Song> _favorites = [];
   List<Song> _recentSongs = [];
+  List<(Song, int)> _mostPlayed = [];
   List<Playlist> _playlists = [];
   String? _selectedPlaylistId;
   bool _showOffline = false;
@@ -118,6 +119,7 @@ class _HomeShellState extends State<HomeShell> {
       widget.storage.saveLastPlayed(song, posMs, accountId: _accountId);
     };
     _recentSongs = await widget.storage.getRecentSongs(accountId: _accountId);
+    _mostPlayed = await widget.storage.getMostPlayed(accountId: _accountId);
     final lastPlayed = await widget.storage.getLastPlayed(accountId: _accountId);
     if (lastPlayed != null && widget.player.currentSong == null) {
       widget.player.restoreLastPlayed(lastPlayed.$1, lastPlayed.$2, playlist: _recentSongs);
@@ -354,6 +356,7 @@ class _HomeShellState extends State<HomeShell> {
     if (recordRecent) {
       _recentSongs = [s, ..._recentSongs.where((r) => r.trackId != s.trackId)].take(15).toList();
       await widget.storage.saveRecentSongs(_recentSongs, accountId: _accountId);
+      _mostPlayed = await widget.storage.recordSongPlay(s, accountId: _accountId);
       if (mounted) setState(() {});
     }
   }
@@ -937,6 +940,12 @@ class _HomeShellState extends State<HomeShell> {
                   const SizedBox(height: 20),
                   _buildRecentlyPlayedShelf(),
                 ],
+                if (_mostPlayed.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  _buildMostPlayedShelf(),
+                ],
+                const SizedBox(height: 20),
+                _buildMoodMixesShelf(),
                 const SizedBox(height: 20),
                 Text('Popular Artists',
                     style: TextStyle(color: AuraColors.text(context), fontSize: 18, fontWeight: FontWeight.bold)),
@@ -2035,6 +2044,164 @@ class _HomeShellState extends State<HomeShell> {
             }),
           ),
         ],
+      ],
+    );
+  }
+
+  Widget _buildMoodMixesShelf() {
+    const moods = [
+      ('Gym & Workout', 'Hindi Gym Workout Pump', Icons.fitness_center_rounded, Color(0xFF76EE00), Color(0xFF1F4D00)),
+      ('Night Drive', 'Late Night Drive Bollywood', Icons.directions_car_rounded, Color(0xFF00E5FF), Color(0xFF003B4D)),
+      ('Party Hits', 'Bollywood Party Dance Hits', Icons.celebration_rounded, Color(0xFFFF4D8D), Color(0xFF4D0026)),
+      ('Chill Lo-Fi', 'Hindi Lofi Chill Slowed', Icons.headphones_rounded, Color(0xFFA78BFA), Color(0xFF28194D)),
+      ('Romantic', 'Arijit Singh Romantic Hits', Icons.favorite_rounded, Color(0xFFFF8C3B), Color(0xFF4D2200)),
+    ];
+    final textCol = AuraColors.text(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Moods & Vibes', style: TextStyle(color: textCol, fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 86,
+          child: ListView.separated(
+            physics: const BouncingScrollPhysics(),
+            scrollDirection: Axis.horizontal,
+            itemCount: moods.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            itemBuilder: (_, i) {
+              final (title, query, icon, c1, c2) = moods[i];
+              return InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () async {
+                  HapticFeedback.selectionClick();
+                  setState(() => _activeArtist = title);
+                  await _fetchHome(query);
+                  if (_homeSongs.isNotEmpty) {
+                    _playSong(_homeSongs.first, _homeSongs);
+                  }
+                },
+                child: Container(
+                  width: 138,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [c1.withValues(alpha: 0.35), c2],
+                    ),
+                    border: Border.all(color: c1.withValues(alpha: 0.5)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Icon(icon, color: c1, size: 22),
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMostPlayedShelf() {
+    final textCol = AuraColors.text(context);
+    final subCol = AuraColors.subtext(context);
+    final accentCol = AuraColors.accent(context);
+    final songs = _mostPlayed.map((e) => e.$1).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('Your Top Played', style: TextStyle(color: textCol, fontSize: 18, fontWeight: FontWeight.bold)),
+            Text('Top ${songs.length}', style: TextStyle(color: subCol, fontSize: 12)),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 162,
+          child: ListView.separated(
+            physics: const BouncingScrollPhysics(),
+            scrollDirection: Axis.horizontal,
+            itemCount: _mostPlayed.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (_, i) {
+              final (s, count) = _mostPlayed[i];
+              return InkWell(
+                onTap: () => _playSong(s, songs),
+                borderRadius: BorderRadius.circular(14),
+                child: SizedBox(
+                  width: 118,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Stack(
+                          children: [
+                            s.artworkUrl.isNotEmpty
+                                ? CachedNetworkImage(
+                                    imageUrl: s.artworkUrl.replaceAll('500x500', '150x150'),
+                                    width: 118,
+                                    height: 118,
+                                    fit: BoxFit.cover,
+                                  )
+                                : Container(width: 118, height: 118, color: AuraColors.card(context)),
+                            Positioned(
+                              left: 6,
+                              top: 6,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.72),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  '${count}x',
+                                  style: const TextStyle(
+                                    color: AuraColors.accentOrange,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        s.trackName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: accentCol, fontSize: 12.5, fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        s.artistName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: subCol, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
       ],
     );
   }

@@ -31,6 +31,7 @@ class FullPlayerSheet extends StatefulWidget {
 
 class _FullPlayerSheetState extends State<FullPlayerSheet> {
   bool _showLyrics = false;
+  bool _driveMode = false;
   LyricsData? _lyricsData;
   bool _loadingLyrics = false;
   String? _lyricsSongId;
@@ -224,6 +225,26 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                               ),
                               const SizedBox(width: 6),
                               IconButton(
+                                tooltip: 'Drive Mode',
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+                                onPressed: () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _driveMode = !_driveMode);
+                                },
+                                style: IconButton.styleFrom(
+                                  backgroundColor: _driveMode
+                                      ? AuraColors.accentOrange.withValues(alpha: 0.22)
+                                      : AuraColors.surfaceCard,
+                                ),
+                                icon: Icon(
+                                  Icons.directions_car_rounded,
+                                  color: _driveMode ? AuraColors.accentOrange : Colors.white,
+                                  size: 19,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              IconButton(
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints.tightFor(width: 38, height: 38),
                                 onPressed: () => _showSleepDialog(context),
@@ -254,9 +275,11 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                       ),
                       const SizedBox(height: 18),
                       Expanded(
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 280),
-                          child: _showLyrics
+                        child: _driveMode
+                            ? _buildDriveModeView(song)
+                            : AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 280),
+                                child: _showLyrics
                               ? Container(
                                   key: const ValueKey('lyrics'),
                                   width: double.infinity,
@@ -518,6 +541,107 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildDriveModeView(Song song) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          decoration: BoxDecoration(
+            color: AuraColors.accentOrange.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AuraColors.accentOrange.withValues(alpha: 0.5)),
+          ),
+          child: const Text(
+            'DRIVE MODE • BIG CONTROLS',
+            style: TextStyle(color: AuraColors.accentOrange, fontSize: 11, fontWeight: FontWeight.w800),
+          ),
+        ),
+        const SizedBox(height: 20),
+        Text(
+          song.trackName,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          song.artistName,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: AuraColors.textSecondary, fontSize: 16),
+        ),
+        const SizedBox(height: 28),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AuraColors.surfaceCard,
+                border: Border.all(color: AuraColors.glassBorder),
+              ),
+              child: IconButton(
+                iconSize: 38,
+                onPressed: () {
+                  HapticFeedback.mediumImpact();
+                  widget.player.previous();
+                },
+                icon: const Icon(Icons.skip_previous_rounded, color: Colors.white),
+              ),
+            ),
+            Container(
+              width: 96,
+              height: 96,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(colors: [AuraColors.accentOrange, AuraColors.accentAmber]),
+              ),
+              child: IconButton(
+                iconSize: 52,
+                onPressed: () {
+                  HapticFeedback.mediumImpact();
+                  widget.player.togglePlayPause();
+                },
+                icon: Icon(
+                  widget.player.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  color: Colors.black,
+                ),
+              ),
+            ),
+            Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AuraColors.surfaceCard,
+                border: Border.all(color: AuraColors.glassBorder),
+              ),
+              child: IconButton(
+                iconSize: 38,
+                onPressed: () {
+                  HapticFeedback.mediumImpact();
+                  widget.player.next();
+                },
+                icon: const Icon(Icons.skip_next_rounded, color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        OutlinedButton.icon(
+          onPressed: () => setState(() => _driveMode = false),
+          icon: const Icon(Icons.close_rounded, size: 18),
+          label: const Text('Exit Drive Mode'),
+        ),
+      ],
     );
   }
 
