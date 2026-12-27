@@ -269,11 +269,18 @@ class MusicApi {
     String? fallbackPlain;
 
     if (trackName.isNotEmpty) {
-      final cleanTitle = trackName.replaceAll(RegExp(r'\s*[\(\[].*?[\)\]]'), '').trim();
+      final cleanTitle = trackName
+          .replaceAll(RegExp(r'\s*[\(\[].*?[\)\]]'), '')
+          .replaceAll(RegExp(r'\s+-\s+.*$'), '')
+          .replaceAll(RegExp(r'''["'“”]'''), '')
+          .trim();
+      final words = cleanTitle.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+      final shortTitle = words.length > 3 ? words.take(3).join(' ') : '';
       final firstArtist = artistName.split(',').first.trim();
       final queries = <String>[
         if (firstArtist.isNotEmpty && firstArtist != 'Unknown Artist') '$cleanTitle $firstArtist',
         cleanTitle,
+        if (shortTitle.isNotEmpty) shortTitle,
       ];
       for (final q in queries) {
         try {
