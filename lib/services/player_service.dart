@@ -223,6 +223,13 @@ class PlayerService extends ChangeNotifier {
       if (playbackRate != 1.0) {
         await _audio.setPlaybackRate(playbackRate);
       }
+      if (kIsWeb && queue.length > 1) {
+        final idx = queue.indexWhere((s) => s.trackId == resolvedSong.trackId);
+        final nextIdx = (idx >= 0 && idx + 1 < queue.length) ? idx + 1 : 0;
+        if (nextIdx != idx) {
+          preloadWebNextTrack(MusicApi.ensure320KbpsUrl(queue[nextIdx].streamUrl));
+        }
+      }
     } catch (_) {
       if (seq == _playSeq) {
         isPlaying = false;

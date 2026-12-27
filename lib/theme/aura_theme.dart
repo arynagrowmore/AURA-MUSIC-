@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 class AuraColors {
@@ -33,6 +34,14 @@ ThemeData buildAuraTheme() {
     brightness: Brightness.dark,
     scaffoldBackgroundColor: AuraColors.bgDeep,
     useMaterial3: true,
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+      },
+    ),
     colorScheme: const ColorScheme.dark(
       primary: AuraColors.accentOrange,
       secondary: AuraColors.accentAmber,
@@ -53,6 +62,14 @@ ThemeData buildAuraLightTheme() {
     brightness: Brightness.light,
     scaffoldBackgroundColor: AuraColors.lightBg,
     useMaterial3: true,
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+      },
+    ),
     colorScheme: const ColorScheme.light(
       primary: Color(0xFF2D8A00),
       secondary: AuraColors.accentOrange,

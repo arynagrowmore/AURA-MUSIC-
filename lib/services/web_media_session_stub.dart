@@ -9,3 +9,5 @@ void initWebMediaSession({
 void updateWebMediaMetadata(String title, String artist, String artworkUrl) {}
 
 void updateWebMediaPlayback(bool isPlaying, double positionSec, double durationSec) {}
+
+void preloadWebNextTrack(String url) {}

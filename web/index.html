@@ -106,9 +106,50 @@
         } catch (_) {}
       }
 
+      var _keepAliveCtx = null;
+      var _keepAliveStarted = false;
+      function startSilentKeepAlive() {
+        ensureAudioSession();
+        if (_keepAliveStarted) {
+          if (_keepAliveCtx && _keepAliveCtx.state === 'suspended') {
+            _keepAliveCtx.resume().catch(function () {});
+          }
+          return;
+        }
+        try {
+          var AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          _keepAliveCtx = new AudioCtx();
+          var osc = _keepAliveCtx.createOscillator();
+          var gain = _keepAliveCtx.createGain();
+          gain.gain.value = 0.00001;
+          osc.connect(gain);
+          gain.connect(_keepAliveCtx.destination);
+          osc.start();
+          _keepAliveStarted = true;
+        } catch (_) {}
+      }
+
+      var _preloadAudio = null;
+      function preloadNextUrl(url) {
+        if (!url) return;
+        try {
+          if (!_preloadAudio) {
+            _preloadAudio = document.createElement('audio');
+            _preloadAudio.preload = 'auto';
+            _preloadAudio.muted = true;
+            _preloadAudio.playsInline = true;
+          }
+          if (_preloadAudio.src !== url) {
+            _preloadAudio.src = url;
+            _preloadAudio.load();
+          }
+        } catch (_) {}
+      }
+
       ensureAudioSession();
       ['touchstart', 'pointerdown', 'click'].forEach(function (ev) {
-        window.addEventListener(ev, ensureAudioSession, { passive: true });
+        window.addEventListener(ev, startSilentKeepAlive, { passive: true });
       });
 
       var obs = new MutationObserver(function (mutations) {
@@ -173,8 +214,12 @@
             bindMediaHandlers();
           } catch (_) {}
         },
+        preloadNext: function (url) {
+          preloadNextUrl(url);
+        },
         updatePlayback: function (isPlaying, posSec, durSec) {
           ensureAudioSession();
+          if (isPlaying) startSilentKeepAlive();
           window.__auraLastPos = posSec || 0;
           if (!('mediaSession' in navigator)) return;
           try {

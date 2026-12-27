@@ -6,6 +6,9 @@ external void _jsUpdateMetadata(JSString title, JSString artist, JSString artwor
 @JS('AuraMediaBridge.updatePlayback')
 external void _jsUpdatePlayback(JSBoolean isPlaying, JSNumber posSec, JSNumber durSec);
 
+@JS('AuraMediaBridge.preloadNext')
+external void _jsPreloadNext(JSString url);
+
 @JS('__auraOnPlay')
 external set _onPlay(JSFunction? fn);
 
@@ -46,5 +49,11 @@ void updateWebMediaMetadata(String title, String artist, String artworkUrl) {
 void updateWebMediaPlayback(bool isPlaying, double positionSec, double durationSec) {
   try {
     _jsUpdatePlayback(isPlaying.toJS, positionSec.toJS, durationSec.toJS);
+  } catch (_) {}
+}
+
+void preloadWebNextTrack(String url) {
+  try {
+    _jsPreloadNext(url.toJS);
   } catch (_) {}
 }
