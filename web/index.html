@@ -97,12 +97,47 @@
       function patchAudioEl(el) {
         if (!el || el.dataset && el.dataset.auraPatched) return;
         try {
+          if (!el.crossOrigin) el.crossOrigin = 'anonymous';
           el.playsInline = true;
           el.setAttribute('playsinline', '');
           el.setAttribute('webkit-playsinline', '');
           el.setAttribute('x-webkit-airplay', 'allow');
           el.preload = 'auto';
           if (el.dataset) el.dataset.auraPatched = '1';
+        } catch (_) {}
+      }
+
+      var _eqCtx = null;
+      var _eqFilters = null;
+      var _eqAttached = new WeakSet();
+      var _eqGains = [0, 0, 0, 0, 0];
+
+      function ensureEqChain(el) {
+        if (!el || _eqAttached.has(el)) return;
+        try {
+          var AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          if (!_eqCtx) _eqCtx = new AudioCtx();
+          if (_eqCtx.state === 'suspended') _eqCtx.resume().catch(function () {});
+          if (!_eqFilters) {
+            var freqs = [60, 230, 910, 3600, 14000];
+            var types = ['lowshelf', 'peaking', 'peaking', 'peaking', 'highshelf'];
+            _eqFilters = freqs.map(function (f, idx) {
+              var flt = _eqCtx.createBiquadFilter();
+              flt.type = types[idx];
+              flt.frequency.value = f;
+              flt.Q.value = 1.0;
+              flt.gain.value = _eqGains[idx] || 0;
+              return flt;
+            });
+            for (var k = 0; k < _eqFilters.length - 1; k++) {
+              _eqFilters[k].connect(_eqFilters[k + 1]);
+            }
+            _eqFilters[_eqFilters.length - 1].connect(_eqCtx.destination);
+          }
+          var src = _eqCtx.createMediaElementSource(el);
+          src.connect(_eqFilters[0]);
+          _eqAttached.add(el);
         } catch (_) {}
       }
 
@@ -216,6 +251,18 @@
         },
         preloadNext: function (url) {
           preloadNextUrl(url);
+        },
+        setEqualizer: function (b0, b1, b2, b3, b4) {
+          _eqGains = [b0 || 0, b1 || 0, b2 || 0, b3 || 0, b4 || 0];
+          document.querySelectorAll('audio').forEach(function (el) {
+            patchAudioEl(el);
+            ensureEqChain(el);
+          });
+          if (_eqFilters) {
+            for (var i = 0; i < _eqFilters.length; i++) {
+              _eqFilters[i].gain.value = _eqGains[i];
+            }
+          }
         },
         updatePlayback: function (isPlaying, posSec, durSec) {
           ensureAudioSession();

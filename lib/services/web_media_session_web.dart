@@ -12,6 +12,9 @@ external void _jsPreloadNext(JSString url);
 @JS('window.open')
 external void _jsWindowOpen(JSString url, JSString target);
 
+@JS('AuraMediaBridge.setEqualizer')
+external void _jsSetEqualizer(JSNumber b0, JSNumber b1, JSNumber b2, JSNumber b3, JSNumber b4);
+
 @JS('__auraOnPlay')
 external set _onPlay(JSFunction? fn);
 
@@ -64,5 +67,11 @@ void preloadWebNextTrack(String url) {
 void openExternalUrl(String url) {
   try {
     _jsWindowOpen(url.toJS, '_blank'.toJS);
+  } catch (_) {}
+}
+
+void applyWebEqualizer(double b0, double b1, double b2, double b3, double b4) {
+  try {
+    _jsSetEqualizer(b0.toJS, b1.toJS, b2.toJS, b3.toJS, b4.toJS);
   } catch (_) {}
 }

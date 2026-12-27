@@ -23,7 +23,55 @@ class PlayerService extends ChangeNotifier {
   bool isShuffle = false;
   bool isRadioEnabled = true;
   double playbackRate = 1.0;
+  String eqPreset = 'Flat';
+  bool bassBoost = false;
+  List<double> eqBands = [0, 0, 0, 0, 0];
   AuraRepeatMode repeatMode = AuraRepeatMode.all;
+
+  static const Map<String, List<double>> eqPresets = {
+    'Flat': [0, 0, 0, 0, 0],
+    'Bass Boost': [8, 5, 0, 1, 2],
+    'Pop': [-1, 3, 5, 3, -1],
+    'Rock': [5, 3, -1, 3, 5],
+    'Club': [4, 2, 4, 2, 1],
+    'Vocal': [-2, 0, 5, 4, 1],
+  };
+
+  void setEqPreset(String preset) {
+    eqPreset = preset;
+    eqBands = List<double>.from(eqPresets[preset] ?? [0, 0, 0, 0, 0]);
+    bassBoost = preset == 'Bass Boost';
+    _applyEq();
+    notifyListeners();
+  }
+
+  void setEqBand(int index, double db) {
+    if (index < 0 || index >= 5) return;
+    eqBands[index] = db.clamp(-12.0, 12.0);
+    eqPreset = 'Custom';
+    _applyEq();
+    notifyListeners();
+  }
+
+  void toggleBassBoost() {
+    bassBoost = !bassBoost;
+    if (bassBoost) {
+      eqBands[0] = (eqBands[0] + 6).clamp(-12.0, 12.0);
+      eqBands[1] = (eqBands[1] + 3).clamp(-12.0, 12.0);
+      eqPreset = 'Bass Boost';
+    } else {
+      setEqPreset('Flat');
+      return;
+    }
+    _applyEq();
+    notifyListeners();
+  }
+
+  void _applyEq() {
+    if (kIsWeb) {
+      applyWebEqualizer(eqBands[0], eqBands[1], eqBands[2], eqBands[3], eqBands[4]);
+    }
+  }
 
   final ValueNotifier<Duration> positionNotifier = ValueNotifier(Duration.zero);
   final ValueNotifier<Duration> durationNotifier = ValueNotifier(Duration.zero);

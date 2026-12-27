@@ -225,6 +225,26 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                               ),
                               const SizedBox(width: 6),
                               IconButton(
+                                tooltip: 'Equalizer & Bass Boost',
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+                                onPressed: () {
+                                  HapticFeedback.selectionClick();
+                                  _showEqualizerSheet(context);
+                                },
+                                style: IconButton.styleFrom(
+                                  backgroundColor: widget.player.eqPreset != 'Flat'
+                                      ? AuraColors.accentOrange.withValues(alpha: 0.22)
+                                      : AuraColors.surfaceCard,
+                                ),
+                                icon: Icon(
+                                  Icons.equalizer_rounded,
+                                  color: widget.player.eqPreset != 'Flat' ? AuraColors.accentOrange : Colors.white,
+                                  size: 19,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              IconButton(
                                 tooltip: 'Drive Mode',
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints.tightFor(width: 38, height: 38),
@@ -899,6 +919,127 @@ class _FullPlayerSheetState extends State<FullPlayerSheet> {
                   ),
                 ),
               ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _showEqualizerSheet(BuildContext context) {
+    const labels = ['60Hz', '230Hz', '910Hz', '3.6k', '14k'];
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AuraColors.surfaceCard,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => ListenableBuilder(
+        listenable: widget.player,
+        builder: (ctx, _) {
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        '5-Band Equalizer',
+                        style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800),
+                      ),
+                      Row(
+                        children: [
+                          const Text('Bass Boost', style: TextStyle(color: AuraColors.textSecondary, fontSize: 12)),
+                          const SizedBox(width: 6),
+                          Switch(
+                            value: widget.player.bassBoost,
+                            activeThumbColor: AuraColors.accentOrange,
+                            onChanged: (_) => widget.player.toggleBassBoost(),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: PlayerService.eqPresets.keys.map((preset) {
+                        final active = widget.player.eqPreset == preset;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(preset),
+                            selected: active,
+                            selectedColor: AuraColors.accentOrange,
+                            backgroundColor: AuraColors.surfaceElevated,
+                            labelStyle: TextStyle(
+                              color: active ? Colors.black : Colors.white,
+                              fontWeight: active ? FontWeight.bold : FontWeight.w500,
+                              fontSize: 12,
+                            ),
+                            onSelected: (_) {
+                              HapticFeedback.selectionClick();
+                              widget.player.setEqPreset(preset);
+                            },
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    height: 190,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: List.generate(5, (i) {
+                        final val = widget.player.eqBands[i];
+                        return Column(
+                          children: [
+                            Text(
+                              '${val >= 0 ? '+' : ''}${val.round()}dB',
+                              style: TextStyle(
+                                color: val != 0 ? AuraColors.accentOrange : AuraColors.textSecondary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Expanded(
+                              child: RotatedBox(
+                                quarterTurns: 3,
+                                child: SliderTheme(
+                                  data: SliderTheme.of(ctx).copyWith(
+                                    activeTrackColor: AuraColors.accentOrange,
+                                    inactiveTrackColor: Colors.white12,
+                                    thumbColor: AuraColors.accentOrange,
+                                  ),
+                                  child: Slider(
+                                    value: val,
+                                    min: -12,
+                                    max: 12,
+                                    onChanged: (v) => widget.player.setEqBand(i, v),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Text(labels[i], style: const TextStyle(color: AuraColors.textSecondary, fontSize: 11)),
+                          ],
+                        );
+                      }),
+                    ),
+                  ),
+                ],
+              ),
             ),
           );
         },

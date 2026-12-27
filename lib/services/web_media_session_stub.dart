@@ -13,3 +13,5 @@ void updateWebMediaPlayback(bool isPlaying, double positionSec, double durationS
 void preloadWebNextTrack(String url) {}
 
 void openExternalUrl(String url) {}
+
+void applyWebEqualizer(double b0, double b1, double b2, double b3, double b4) {}
