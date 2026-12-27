@@ -270,18 +270,38 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
 
   Widget _buildDownloadApkButton(BuildContext context) {
     final accentCol = AuraColors.accent(context);
-    return OutlinedButton.icon(
-      onPressed: () {
-        openExternalUrl('https://github.com/arynagrowmore/AURA-MUSIC-/releases/download/latest/AURA-Synced.apk');
-      },
-      style: OutlinedButton.styleFrom(
-        foregroundColor: accentCol,
-        side: BorderSide(color: accentCol.withValues(alpha: 0.6)),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      ),
-      icon: const Icon(Icons.android_rounded, size: 19),
-      label: const Text('Download Latest Android APK', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        OutlinedButton.icon(
+          onPressed: () {
+            openExternalUrl('https://github.com/arynagrowmore/AURA-MUSIC-/releases/download/latest/AURA-Synced.apk');
+          },
+          style: OutlinedButton.styleFrom(
+            foregroundColor: accentCol,
+            side: BorderSide(color: accentCol.withValues(alpha: 0.6)),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          ),
+          icon: const Icon(Icons.android_rounded, size: 18),
+          label: const Text('Download APK', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+        ),
+        OutlinedButton.icon(
+          onPressed: () {
+            openExternalUrl('https://aura-music-aryan.vercel.app/guide.html');
+          },
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AuraColors.text(context),
+            side: BorderSide(color: AuraColors.border(context)),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          ),
+          icon: Icon(Icons.menu_book_rounded, size: 18, color: accentCol),
+          label: const Text('Install & Use Guide', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+        ),
+      ],
     );
   }
 

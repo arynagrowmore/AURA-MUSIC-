@@ -1867,6 +1867,45 @@ class _HomeShellState extends State<HomeShell> {
 
         sectionHeader('ABOUT AURA'),
         groupedCard([
+          ListTile(
+            leading: Icon(Icons.menu_book_rounded, color: accentCol),
+            title: Text('Install & User Guide', style: TextStyle(color: textCol, fontWeight: FontWeight.w700)),
+            subtitle: Text('Android APK • iPhone IPA & Web App Guide', style: TextStyle(color: subCol, fontSize: 12)),
+            trailing: Icon(Icons.chevron_right_rounded, color: subCol),
+            onTap: () {
+              if (kIsWeb) {
+                openExternalUrl('https://aura-music-aryan.vercel.app/guide.html');
+              } else {
+                showDialog(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    backgroundColor: cardCol,
+                    title: Text('AURA Install & Use Guide', style: TextStyle(color: textCol, fontWeight: FontWeight.bold)),
+                    content: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('Android (.apk)', style: TextStyle(color: accentCol, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 4),
+                          Text('• Allow Notifications & Unrestricted Battery for Lock Screen Player.', style: TextStyle(color: subCol, fontSize: 12.5)),
+                          const SizedBox(height: 12),
+                          Text('iPhone (Web App & .ipa)', style: TextStyle(color: accentCol, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 4),
+                          Text('• Safari: Open aura-music-aryan.vercel.app → Share → Add to Home Screen.\n• IPA: Download from GitHub Actions & install via Sideloadly / AltStore.', style: TextStyle(color: subCol, fontSize: 12.5)),
+                          const SizedBox(height: 12),
+                          Text('Pro Features', style: TextStyle(color: accentCol, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 4),
+                          Text('• Swipe MiniPlayer left/right for Next/Prev.\n• Tap Lyrics for live synced lines (tap line to seek).\n• Use Drive Mode (Car icon) & Lo-Fi (0.85x) in Full Player.', style: TextStyle(color: subCol, fontSize: 12.5)),
+                        ],
+                      ),
+                    ),
+                    actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Got it'))],
+                  ),
+                );
+              }
+            },
+          ),
           if (kIsWeb)
             ListTile(
               leading: Icon(Icons.android_rounded, color: accentCol),
