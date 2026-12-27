@@ -9,6 +9,9 @@ external void _jsUpdatePlayback(JSBoolean isPlaying, JSNumber posSec, JSNumber d
 @JS('AuraMediaBridge.preloadNext')
 external void _jsPreloadNext(JSString url);
 
+@JS('window.open')
+external void _jsWindowOpen(JSString url, JSString target);
+
 @JS('__auraOnPlay')
 external set _onPlay(JSFunction? fn);
 
@@ -55,5 +58,11 @@ void updateWebMediaPlayback(bool isPlaying, double positionSec, double durationS
 void preloadWebNextTrack(String url) {
   try {
     _jsPreloadNext(url.toJS);
+  } catch (_) {}
+}
+
+void openExternalUrl(String url) {
+  try {
+    _jsWindowOpen(url.toJS, '_blank'.toJS);
   } catch (_) {}
 }

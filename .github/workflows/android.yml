@@ -1,0 +1,44 @@
+name: Release AURA Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Android Release APK
+        run: flutter build apk --release
+
+      - name: Prepare AURA-Synced.apk
+        run: cp build/app/outputs/flutter-apk/app-release.apk AURA-Synced.apk
+
+      - name: Publish Latest APK Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: AURA Music Latest APK
+          files: AURA-Synced.apk
+          prerelease: false

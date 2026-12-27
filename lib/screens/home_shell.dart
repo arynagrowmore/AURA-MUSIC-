@@ -12,6 +12,7 @@ import '../services/music_api.dart';
 import '../services/player_service.dart';
 import '../services/storage_service.dart';
 import '../services/supabase_service.dart';
+import '../services/web_media_session_stub.dart' if (dart.library.js_interop) '../services/web_media_session_web.dart';
 import '../theme/aura_theme.dart';
 import '../widgets/full_player_sheet.dart';
 import '../widgets/song_tile.dart';
@@ -1866,6 +1867,17 @@ class _HomeShellState extends State<HomeShell> {
 
         sectionHeader('ABOUT AURA'),
         groupedCard([
+          if (kIsWeb)
+            ListTile(
+              leading: Icon(Icons.android_rounded, color: accentCol),
+              title: Text('Download Android App (.apk)', style: TextStyle(color: textCol, fontWeight: FontWeight.w700)),
+              subtitle: Text('Install latest AURA_Synced.apk on Android', style: TextStyle(color: subCol, fontSize: 12)),
+              trailing: Icon(Icons.download_rounded, color: accentCol),
+              onTap: () {
+                openExternalUrl('https://github.com/arynagrowmore/AURA-MUSIC-/releases/download/latest/AURA-Synced.apk');
+                _showMsg('Downloading latest Android APK...');
+              },
+            ),
           ListTile(
             leading: Icon(Icons.person_rounded, color: accentCol),
             title: Text('Made by Aryan Patel', style: TextStyle(color: textCol, fontWeight: FontWeight.w700)),
