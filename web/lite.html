@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="AURA Lite">
+  <title>AURA Lite — Classic iPad &amp; Fast Player</title>
+  <style>
+    body {
+      margin: 0; padding: 14px;
+      background: #06070A; color: #FFFFFF;
+      font-family: -apple-system, Helvetica, Arial, sans-serif;
+    }
+    .hdr {
+      display: block; text-align: center; padding: 10px 0 14px;
+      border-bottom: 1px solid #232736; margin-bottom: 14px;
+    }
+    .logo { color: #76EE00; font-size: 26px; font-weight: bold; letter-spacing: 3px; }
+    .sub { color: #9EA5B5; font-size: 11px; margin-top: 3px; }
+    .search-box { width: 100%; margin-bottom: 14px; text-align: center; }
+    input[type="text"] {
+      width: 68%; padding: 10px 12px; border-radius: 20px;
+      border: 1px solid #232736; background: #101219; color: #FFFFFF; font-size: 15px;
+    }
+    button.btn {
+      padding: 10px 16px; border-radius: 20px; border: none;
+      background: #76EE00; color: #000000; font-weight: bold; font-size: 14px; cursor: pointer;
+    }
+    .player-bar {
+      background: #101219; border: 1px solid #76EE00; border-radius: 14px;
+      padding: 12px; margin-bottom: 14px; text-align: center;
+    }
+    .now-title { color: #76EE00; font-weight: bold; font-size: 15px; }
+    .now-artist { color: #9EA5B5; font-size: 12px; margin: 3px 0 8px; }
+    audio { width: 100%; }
+    .row {
+      background: #101219; border: 1px solid #232736; border-radius: 12px;
+      padding: 10px 12px; margin-bottom: 8px; cursor: pointer; overflow: hidden;
+    }
+    .row-active { border-color: #76EE00; }
+    .art { width: 46px; height: 46px; border-radius: 8px; float: left; margin-right: 12px; }
+    .t-name { color: #FFFFFF; font-weight: bold; font-size: 14px; }
+    .t-art { color: #9EA5B5; font-size: 12px; margin-top: 3px; }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <div class="logo">AURA LITE</div>
+    <div class="sub">Made by Aryan Patel &bull; Classic iPad &amp; Fast Mode</div>
+  </div>
+
+  <div class="search-box">
+    <input id="q" type="text" placeholder="Search song, movie, artist..." value="Latest Hindi Hits 2025">
+    <button class="btn" onclick="doSearch()">Search</button>
+  </div>
+
+  <div class="player-bar">
+    <div id="nowTitle" class="now-title">Tap any song to play</div>
+    <div id="nowArtist" class="now-artist">AURA Music</div>
+    <audio id="aud" controls playsinline webkit-playsinline></audio>
+  </div>
+
+  <div id="list">Loading songs...</div>
+
+  <script>
+    var songs = [];
+    var currentIdx = -1;
+    var aud = document.getElementById('aud');
+    var listEl = document.getElementById('list');
+
+    aud.addEventListener('ended', function () {
+      if (songs.length > 0) {
+        var next = (currentIdx + 1) % songs.length;
+        playIdx(next);
+      }
+    });
+
+    function cleanText(s) {
+      if (!s) return '';
+      return String(s).replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
+    }
+
+    function toStreamUrl(item) {
+      var prev = item.media_preview_url || '';
+      if (prev) {
+        return prev.replace('http://', 'https://').replace('preview.saavncdn.com', 'aac.saavncdn.com').replace(/_96(_p)?\./, '_160.');
+      }
+      return '';
+    }
+
+    function doSearch() {
+      var q = document.getElementById('q').value || 'Hindi Hits';
+      listEl.innerHTML = 'Loading...';
+      var xhr = new XMLHttpRequest();
+      var url = '/api/saavn?q=' + encodeURIComponent(q) + '&__call=search.getResults&_format=json&n=30&p=1&cc=in';
+      xhr.open('GET', url, true);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState === 4) {
+          if (xhr.status === 200) {
+            try {
+              var data = JSON.parse(xhr.responseText);
+              var res = data.results || [];
+              songs = [];
+              for (var i = 0; i < res.length; i++) {
+                var u = toStreamUrl(res[i]);
+                if (u) {
+                  songs.push({
+                    title: cleanText(res[i].song || res[i].title || 'Track'),
+                    artist: cleanText(res[i].singers || res[i].primary_artists || 'Artist'),
+                    img: (res[i].image || '').replace('http://', 'https://'),
+                    url: u
+                  });
+                }
+              }
+              renderList();
+            } catch (e) {
+              listEl.innerHTML = 'Could not parse songs.';
+            }
+          } else {
+            listEl.innerHTML = 'Network error: ' + xhr.status;
+          }
+        }
+      };
+      xhr.send();
+    }
+
+    function renderList() {
+      if (songs.length === 0) {
+        listEl.innerHTML = 'No songs found.';
+        return;
+      }
+      var html = '';
+      for (var i = 0; i < songs.length; i++) {
+        var cls = (i === currentIdx) ? 'row row-active' : 'row';
+        html += '<div class="' + cls + '" onclick="playIdx(' + i + ')">' +
+          '<img class="art" src="' + songs[i].img + '">' +
+          '<div class="t-name">' + songs[i].title + '</div>' +
+          '<div class="t-art">' + songs[i].artist + '</div>' +
+          '</div>';
+      }
+      listEl.innerHTML = html;
+    }
+
+    function playIdx(i) {
+      if (!songs[i]) return;
+      currentIdx = i;
+      document.getElementById('nowTitle').innerHTML = songs[i].title;
+      document.getElementById('nowArtist').innerHTML = songs[i].artist;
+      aud.src = songs[i].url;
+      aud.play();
+      renderList();
+    }
+
+    doSearch();
+  </script>
+</body>
+</html>

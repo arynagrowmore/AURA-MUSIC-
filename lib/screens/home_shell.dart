@@ -941,31 +941,56 @@ class _HomeShellState extends State<HomeShell> {
                 ),
                 if (_announcement.isNotEmpty) ...[
                   const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: AuraColors.accent(context).withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AuraColors.accent(context).withValues(alpha: 0.5)),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.campaign_rounded, color: AuraColors.accent(context), size: 20),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            _announcement,
-                            style: TextStyle(color: AuraColors.text(context), fontSize: 12.5, fontWeight: FontWeight.w600),
-                          ),
+                  Builder(
+                    builder: (context) {
+                      final urlMatch = RegExp(r'https?://[^\s]+').firstMatch(_announcement);
+                      final linkUrl = urlMatch?.group(0);
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: AuraColors.accent(context).withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AuraColors.accent(context).withValues(alpha: 0.5)),
                         ),
-                        IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints.tightFor(width: 28, height: 28),
-                          onPressed: () => setState(() => _announcement = ''),
-                          icon: Icon(Icons.close_rounded, color: AuraColors.subtext(context), size: 17),
+                        child: Row(
+                          children: [
+                            Icon(Icons.campaign_rounded, color: AuraColors.accent(context), size: 20),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                _announcement,
+                                style: TextStyle(color: AuraColors.text(context), fontSize: 12.5, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                            if (linkUrl != null)
+                              TextButton(
+                                onPressed: () {
+                                  if (kIsWeb) {
+                                    openExternalUrl(linkUrl);
+                                  } else {
+                                    Clipboard.setData(ClipboardData(text: linkUrl));
+                                    _showMsg('Copied link: $linkUrl');
+                                  }
+                                },
+                                child: Text(
+                                  'Open',
+                                  style: TextStyle(
+                                    color: AuraColors.accent(context),
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            IconButton(
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+                              onPressed: () => setState(() => _announcement = ''),
+                              icon: Icon(Icons.close_rounded, color: AuraColors.subtext(context), size: 17),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
                 ],
                 if ((_recentSongs.isNotEmpty ? _recentSongs : _homeSongs).length >= 2) ...[
