@@ -94,6 +94,28 @@
         } catch (_) {}
       }
 
+      // Ensure every <audio> element gets crossOrigin='anonymous' BEFORE src is set
+      var _origCreateElement = document.createElement.bind(document);
+      document.createElement = function (tagName, options) {
+        var el = _origCreateElement(tagName, options);
+        if (String(tagName).toLowerCase() === 'audio') {
+          try { el.crossOrigin = 'anonymous'; } catch (_) {}
+          patchAudioEl(el);
+        }
+        return el;
+      };
+      if (window.Audio) {
+        var _OrigAudio = window.Audio;
+        window.Audio = function (src) {
+          var el = new _OrigAudio();
+          try { el.crossOrigin = 'anonymous'; } catch (_) {}
+          patchAudioEl(el);
+          if (src) el.src = src;
+          return el;
+        };
+        window.Audio.prototype = _OrigAudio.prototype;
+      }
+
       function patchAudioEl(el) {
         if (!el || el.dataset && el.dataset.auraPatched) return;
         try {

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:audio_session/audio_session.dart' as audio_sess;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import '../models/song.dart';
 import 'aura_audio_handler.dart';
 import 'downloader_service.dart';
@@ -67,9 +68,16 @@ class PlayerService extends ChangeNotifier {
     notifyListeners();
   }
 
+  static const _eqChannel = MethodChannel('com.aura.music/eq');
+
   void _applyEq() {
     if (kIsWeb) {
       applyWebEqualizer(eqBands[0], eqBands[1], eqBands[2], eqBands[3], eqBands[4]);
+    } else if (Platform.isAndroid) {
+      _eqChannel.invokeMethod('setEq', {
+        'bands': eqBands,
+        'bassBoost': bassBoost,
+      }).catchError((_) {});
     }
   }
 
@@ -270,6 +278,9 @@ class PlayerService extends ChangeNotifier {
       }
       if (playbackRate != 1.0) {
         await _audio.setPlaybackRate(playbackRate);
+      }
+      if (eqPreset != 'Flat' || bassBoost) {
+        _applyEq();
       }
       if (kIsWeb && queue.length > 1) {
         final idx = queue.indexWhere((s) => s.trackId == resolvedSong.trackId);
