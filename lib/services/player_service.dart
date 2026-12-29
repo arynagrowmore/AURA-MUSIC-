@@ -22,12 +22,12 @@ class PlayerService extends ChangeNotifier {
   Song? currentSong;
   bool isPlaying = false;
   bool isShuffle = false;
-  bool isRadioEnabled = false;
+  bool isRadioEnabled = true;
   double playbackRate = 1.0;
   String eqPreset = 'Flat';
   bool bassBoost = false;
   List<double> eqBands = [0, 0, 0, 0, 0];
-  AuraRepeatMode repeatMode = AuraRepeatMode.all;
+  AuraRepeatMode repeatMode = AuraRepeatMode.off;
 
   static const Map<String, List<double>> eqPresets = {
     'Flat': [0, 0, 0, 0, 0],
@@ -90,6 +90,8 @@ class PlayerService extends ChangeNotifier {
   int sleepRemainingSec = 0;
   Timer? _sleepTimer;
   bool _isTransitioning = false;
+  bool _isHandlingComplete = false;
+  int _consecutiveErrors = 0;
   int _playSeq = 0;
   bool _wasPlayingBeforeCall = false;
   bool _hasLoadedSource = false;
@@ -282,6 +284,13 @@ class PlayerService extends ChangeNotifier {
       if (eqPreset != 'Flat' || bassBoost) {
         _applyEq();
       }
+      _consecutiveErrors = 0;
+      if (isRadioEnabled && repeatMode != AuraRepeatMode.one) {
+        final currIdx = queue.indexWhere((s) => s.trackId == resolvedSong.trackId);
+        if (currIdx < 0 || currIdx >= queue.length - 1) {
+          unawaited(_prefetchRadioAndPreload(resolvedSong));
+        }
+      }
       if (kIsWeb && queue.length > 1) {
         final idx = queue.indexWhere((s) => s.trackId == resolvedSong.trackId);
         final nextIdx = (idx >= 0 && idx + 1 < queue.length) ? idx + 1 : 0;
@@ -291,6 +300,12 @@ class PlayerService extends ChangeNotifier {
       }
     } catch (_) {
       if (seq == _playSeq) {
+        _isTransitioning = false;
+        _consecutiveErrors++;
+        if (_consecutiveErrors < 3 && (queue.length > 1 || isRadioEnabled)) {
+          await next();
+          return;
+        }
         isPlaying = false;
         notifyListeners();
       }
@@ -336,6 +351,16 @@ class PlayerService extends ChangeNotifier {
     await seekTo(Duration(milliseconds: nextMs));
   }
 
+  Future<void> _prefetchRadioAndPreload(Song seed) async {
+    final added = await _appendRadioSongs(seed);
+    if (added && kIsWeb && queue.length > 1 && currentSong?.trackId == seed.trackId) {
+      final idx = queue.indexWhere((s) => s.trackId == seed.trackId);
+      if (idx >= 0 && idx + 1 < queue.length) {
+        preloadWebNextTrack(MusicApi.ensure320KbpsUrl(queue[idx + 1].streamUrl));
+      }
+    }
+  }
+
   Future<void> next() async {
     if (queue.isEmpty) return;
     if (isShuffle && queue.length > 1) {
@@ -348,8 +373,6 @@ class PlayerService extends ChangeNotifier {
     final currIdx = queue.indexWhere((s) => s.trackId == currentSong?.trackId);
     if (currIdx >= 0 && currIdx < queue.length - 1) {
       await play(queue[currIdx + 1], playlist: queue, forceRestart: true);
-    } else if (repeatMode == AuraRepeatMode.all && queue.length > 1) {
-      await play(queue.first, playlist: queue, forceRestart: true);
     } else if (isRadioEnabled && currentSong != null) {
       final added = await _appendRadioSongs(currentSong!);
       if (added) {
@@ -359,6 +382,8 @@ class PlayerService extends ChangeNotifier {
           return;
         }
       }
+      await play(queue.first, playlist: queue, forceRestart: true);
+    } else if (repeatMode == AuraRepeatMode.all && queue.length > 1) {
       await play(queue.first, playlist: queue, forceRestart: true);
     } else {
       await play(queue.first, playlist: queue, forceRestart: true);
@@ -407,35 +432,28 @@ class PlayerService extends ChangeNotifier {
   }
 
   Future<void> _handleTrackComplete() async {
-    if (_isTransitioning) return;
-    if (repeatMode == AuraRepeatMode.one && currentSong != null) {
-      await play(currentSong!, playlist: queue, forceRestart: true);
-    } else if (repeatMode == AuraRepeatMode.all || isShuffle) {
-      await next();
-    } else if (isRadioEnabled && currentSong != null) {
-      final currIdx = queue.indexWhere((s) => s.trackId == currentSong?.trackId);
-      if (currIdx >= 0 && currIdx < queue.length - 1) {
-        await play(queue[currIdx + 1], playlist: queue, forceRestart: true);
+    if (_isTransitioning || _isHandlingComplete) return;
+    _isHandlingComplete = true;
+    try {
+      if (repeatMode == AuraRepeatMode.one && currentSong != null) {
+        await play(currentSong!, playlist: queue, forceRestart: true);
+      } else if (isShuffle && queue.length > 1) {
+        await next();
+      } else if (isRadioEnabled && currentSong != null) {
+        await next();
+      } else if (repeatMode == AuraRepeatMode.all) {
+        await next();
       } else {
-        final added = await _appendRadioSongs(currentSong!);
-        if (added) {
-          final nextIdx = queue.indexWhere((s) => s.trackId == currentSong?.trackId) + 1;
-          if (nextIdx > 0 && nextIdx < queue.length) {
-            await play(queue[nextIdx], playlist: queue, forceRestart: true);
-            return;
-          }
+        final currIdx = queue.indexWhere((s) => s.trackId == currentSong?.trackId);
+        if (currIdx >= 0 && currIdx < queue.length - 1) {
+          await play(queue[currIdx + 1], playlist: queue, forceRestart: true);
+        } else {
+          isPlaying = false;
+          notifyListeners();
         }
-        isPlaying = false;
-        notifyListeners();
       }
-    } else {
-      final currIdx = queue.indexWhere((s) => s.trackId == currentSong?.trackId);
-      if (currIdx >= 0 && currIdx < queue.length - 1) {
-        await play(queue[currIdx + 1], playlist: queue, forceRestart: true);
-      } else {
-        isPlaying = false;
-        notifyListeners();
-      }
+    } finally {
+      _isHandlingComplete = false;
     }
   }
 

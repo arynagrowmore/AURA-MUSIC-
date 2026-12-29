@@ -153,6 +153,12 @@
       renderList();
     }
 
+    aud.onended = function () {
+      if (songs.length > 0) {
+        playIdx((currentIdx + 1) % songs.length);
+      }
+    };
+
     doSearch();
   </script>
 </body>
