@@ -70,6 +70,11 @@ class PlayerService extends ChangeNotifier {
 
   static const _eqChannel = MethodChannel('com.aura.music/eq');
 
+  void _setNativeWakeLock(bool hold) {
+    if (kIsWeb || !Platform.isAndroid) return;
+    _eqChannel.invokeMethod('setWakeLock', {'hold': hold}).catchError((_) {});
+  }
+
   void _applyEq() {
     if (kIsWeb) {
       applyWebEqualizer(eqBands[0], eqBands[1], eqBands[2], eqBands[3], eqBands[4]);
@@ -103,7 +108,13 @@ class PlayerService extends ChangeNotifier {
   PlayerService(this._downloader, {this.audioHandler}) {
     _configureAudioSession();
     _audio.setReleaseMode(ReleaseMode.stop);
-    audioHandler?.onPlayCallback = () async => await _audio.resume();
+    audioHandler?.onPlayCallback = () async {
+      if (!_hasLoadedSource && currentSong != null) {
+        await togglePlayPause();
+      } else {
+        await _audio.resume();
+      }
+    };
     audioHandler?.onPauseCallback = () async => await _audio.pause();
     audioHandler?.onNextCallback = () async => await next();
     audioHandler?.onPreviousCallback = () async => await previous();
@@ -127,8 +138,13 @@ class PlayerService extends ChangeNotifier {
 
     _audio.onPlayerStateChanged.listen((state) {
       final playing = state == PlayerState.playing;
+      if (!playing && (_isTransitioning || _isHandlingComplete)) {
+        // Keep foreground service & Web MediaSession alive during track switches
+        return;
+      }
       if (isPlaying != playing) {
         isPlaying = playing;
+        _setNativeWakeLock(isPlaying);
         audioHandler?.updatePlayback(isPlaying: isPlaying, position: position, duration: duration);
         if (kIsWeb) {
           updateWebMediaPlayback(
@@ -139,7 +155,7 @@ class PlayerService extends ChangeNotifier {
         }
         notifyListeners();
       }
-      if (state == PlayerState.completed && !_isTransitioning) {
+      if (state == PlayerState.completed && !_isTransitioning && !_isHandlingComplete) {
         _handleTrackComplete();
       }
     });
@@ -263,9 +279,15 @@ class PlayerService extends ChangeNotifier {
     isPlaying = true;
     notifyListeners();
 
+    _setNativeWakeLock(true);
     onPersistLastPlayed?.call(resolvedSong, initialPos.inMilliseconds);
     audioHandler?.updateNowPlaying(resolvedSong, Duration.zero);
-    audioHandler?.updatePlayback(isPlaying: true, position: initialPos, duration: Duration.zero);
+    audioHandler?.updatePlayback(
+      isPlaying: true,
+      position: initialPos,
+      duration: Duration.zero,
+      isBuffering: true,
+    );
     if (kIsWeb) {
       updateWebMediaMetadata(resolvedSong.trackName, resolvedSong.artistName, resolvedSong.artworkUrl);
       updateWebMediaPlayback(true, initialPos.inMilliseconds / 1000.0, 0);

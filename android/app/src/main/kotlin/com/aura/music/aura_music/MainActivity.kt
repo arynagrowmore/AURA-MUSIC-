@@ -1,7 +1,10 @@
 package com.aura.music.aura_music
 
+import android.content.Context
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
+import android.net.wifi.WifiManager
+import android.os.PowerManager
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -9,6 +12,8 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : AudioServiceActivity() {
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -49,6 +54,35 @@ class MainActivity : AudioServiceActivity() {
                     } catch (e: Exception) {
                         result.success(false)
                     }
+                } else if (call.method == "setWakeLock") {
+                    try {
+                        val hold = call.argument<Boolean>("hold") ?: false
+                        if (hold) {
+                            if (wakeLock == null) {
+                                val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AURA:PlaybackWakeLock")
+                                wakeLock?.setReferenceCounted(false)
+                            }
+                            if (wakeLock?.isHeld == false) {
+                                wakeLock?.acquire(4 * 60 * 60 * 1000L)
+                            }
+                            if (wifiLock == null) {
+                                val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                                @Suppress("DEPRECATION")
+                                wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "AURA:WifiLock")
+                                wifiLock?.setReferenceCounted(false)
+                            }
+                            if (wifiLock?.isHeld == false) {
+                                wifiLock?.acquire()
+                            }
+                        } else {
+                            if (wakeLock?.isHeld == true) wakeLock?.release()
+                            if (wifiLock?.isHeld == true) wifiLock?.release()
+                        }
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.success(false)
+                    }
                 } else {
                     result.notImplemented()
                 }
@@ -57,6 +91,8 @@ class MainActivity : AudioServiceActivity() {
 
     override fun onDestroy() {
         try {
+            if (wakeLock?.isHeld == true) wakeLock?.release()
+            if (wifiLock?.isHeld == true) wifiLock?.release()
             equalizer?.release()
             bassBoost?.release()
         } catch (_: Exception) {}

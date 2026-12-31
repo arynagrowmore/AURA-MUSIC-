@@ -24,6 +24,7 @@ class AuraAudioHandler extends BaseAudioHandler with SeekHandler {
     required bool isPlaying,
     required Duration position,
     Duration? duration,
+    bool isBuffering = false,
   }) {
     final currentItem = mediaItem.value;
     if (currentItem != null && duration != null && duration > Duration.zero && currentItem.duration != duration) {
@@ -42,7 +43,7 @@ class AuraAudioHandler extends BaseAudioHandler with SeekHandler {
           MediaAction.seekBackward,
         },
         androidCompactActionIndices: const [0, 1, 2],
-        processingState: AudioProcessingState.ready,
+        processingState: isBuffering ? AudioProcessingState.buffering : AudioProcessingState.ready,
         playing: isPlaying,
         updatePosition: position,
       ),

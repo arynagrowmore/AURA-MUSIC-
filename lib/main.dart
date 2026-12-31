@@ -30,7 +30,8 @@ Future<void> main() async {
         config: const AudioServiceConfig(
           androidNotificationChannelId: 'com.aura.music.channel.audio',
           androidNotificationChannelName: 'AURA Playback',
-          androidNotificationOngoing: true,
+          androidNotificationOngoing: false,
+          androidStopForegroundOnPause: false,
         ),
       );
     } catch (_) {}
